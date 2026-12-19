@@ -11,8 +11,10 @@
 #include <linux/dma-map-ops.h>
 #include <linux/export.h>
 #include <linux/err.h>
+#include <linux/fcntl.h>
 #include <linux/genalloc.h>
 #include <linux/highmem.h>
+#include <linux/iosys-map.h>
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -62,14 +64,11 @@ struct cma_heap_buffer {
 	struct list_head attachments;
 	struct mutex lock;
 	unsigned long len;
-	struct sg_table sg_table;
 	struct page *cma_pages;
 	struct page **pages;
 	pgoff_t pagecount;
 	int vmap_cnt;
 	void *vaddr;
-
-	bool uncached;
 };
 
 struct carveout_heap_buffer {
@@ -389,7 +388,7 @@ static void *carveout_heap_do_vmap(struct carveout_heap_buffer *buffer)
 	return vaddr;
 }
 
-static int carveout_heap_vmap(struct dma_buf *dmabuf, struct dma_buf_map *map)
+static int carveout_heap_vmap(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	struct carveout_heap_buffer *buffer = dmabuf->priv;
 	void *vaddr;
@@ -398,7 +397,7 @@ static int carveout_heap_vmap(struct dma_buf *dmabuf, struct dma_buf_map *map)
 	mutex_lock(&buffer->lock);
 	if (buffer->vmap_cnt) {
 		buffer->vmap_cnt++;
-		dma_buf_map_set_vaddr(map, buffer->vaddr);
+		iosys_map_set_vaddr(map, buffer->vaddr);
 		goto out;
 	}
 
@@ -410,14 +409,14 @@ static int carveout_heap_vmap(struct dma_buf *dmabuf, struct dma_buf_map *map)
 
 	buffer->vaddr = vaddr;
 	buffer->vmap_cnt++;
-	dma_buf_map_set_vaddr(map, buffer->vaddr);
+	iosys_map_set_vaddr(map, buffer->vaddr);
 out:
 	mutex_unlock(&buffer->lock);
 
 	return ret;
 }
 
-static void carveout_heap_vunmap(struct dma_buf *dmabuf, struct dma_buf_map *map)
+static void carveout_heap_vunmap(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	struct carveout_heap_buffer *buffer = dmabuf->priv;
 
@@ -427,7 +426,7 @@ static void carveout_heap_vunmap(struct dma_buf *dmabuf, struct dma_buf_map *map
 		buffer->vaddr = NULL;
 	}
 	mutex_unlock(&buffer->lock);
-	dma_buf_map_clear(map);
+	iosys_map_clear(map);
 }
 
 static int dmabuf_heap_clear_pages(struct page **pages, int num, pgprot_t pgprot)
@@ -1037,35 +1036,26 @@ EXPORT_SYMBOL(sprd_dmabuf_get_phys_addr);
 
 int sprd_cma_get_phys_addr(int fd, struct dma_buf *dmabuf, unsigned long *phys_addr, size_t *size)
 {
-	int ret = 0;
 	struct cma_heap_buffer *buffer;
-	struct sg_table *table = NULL;
-	struct scatterlist *sgl = NULL;
 
 	buffer = get_dmabuf_cmabuffer(fd, dmabuf);
 	if (IS_ERR(buffer))
 		return PTR_ERR(buffer);
 
-	table = &buffer->sg_table;
-	if (table && table->sgl) {
-		sgl = table->sgl;
-	} else {
-		if (!table)
-			pr_err("invalid table\n");
-		else if (!table->sgl)
-			pr_err("invalid table->sgl\n");
+	if (!buffer || !buffer->cma_pages) {
+		pr_err("invalid cma buffer\n");
 		return -EINVAL;
 	}
 
-	*phys_addr = sg_phys(sgl);
+	*phys_addr = (unsigned long)page_to_phys(buffer->cma_pages);
 	*size = buffer->len;
 
 	pr_debug("%s, cma get phys addr phys_addr: %lu, size: %zu\n", __func__, *phys_addr, *size);
-	return ret;
+	return 0;
 }
 EXPORT_SYMBOL(sprd_cma_get_phys_addr);
 
-int sprd_dmabuf_map_kernel(struct dma_buf *dmabuf, struct dma_buf_map *map)
+int sprd_dmabuf_map_kernel(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	int ret = 0;
 
@@ -1080,7 +1070,7 @@ int sprd_dmabuf_map_kernel(struct dma_buf *dmabuf, struct dma_buf_map *map)
 }
 EXPORT_SYMBOL(sprd_dmabuf_map_kernel);
 
-int sprd_dmabuf_unmap_kernel(struct dma_buf *dmabuf, struct dma_buf_map *map)
+int sprd_dmabuf_unmap_kernel(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	if (!dmabuf)
 		return -EINVAL;
@@ -1335,6 +1325,310 @@ static struct notifier_block carveheap_e_show_mem_notifier = {
 };
 #endif
 
+/* ============================================================================
+ * X6525 5.4 Vendor Compatibility: /dev/ion & /dev/sprd_ion -> dma_heap bridge
+ * ============================================================================
+ */
+#define X6525_ION_CURRENT_ABI_VERSION  2
+#define X6525_ION_HEAP_TYPE_SYSTEM     0
+#define X6525_ION_HEAP_TYPE_DMA        2
+#define X6525_ION_FLAG_CACHED          1
+#define X6525_ION_MAX_HEAP_NAME        32
+
+struct x6525_ion_allocation_data {
+	__u64 len;
+	__u32 heap_id_mask;
+	__u32 flags;
+	__u32 fd;
+	__u32 unused;
+};
+
+struct x6525_ion_heap_data {
+	char name[X6525_ION_MAX_HEAP_NAME];
+	__u32 type;
+	__u32 heap_id;
+	__u32 reserved0;
+	__u32 reserved1;
+	__u32 reserved2;
+};
+
+struct x6525_ion_heap_query {
+	__u32 cnt;
+	__u32 reserved0;
+	__u64 heaps;
+	__u32 reserved1;
+	__u32 reserved2;
+};
+
+struct x6525_ion_phy_data {
+	__u32 fd;
+	__u64 len;
+	__u64 addr;
+};
+
+#define X6525_ION_IOC_MAGIC        'I'
+#define X6525_ION_IOC_ALLOC        _IOWR(X6525_ION_IOC_MAGIC, 0, struct x6525_ion_allocation_data)
+#define X6525_ION_IOC_HEAP_QUERY   _IOWR(X6525_ION_IOC_MAGIC, 8, struct x6525_ion_heap_query)
+#define X6525_ION_IOC_ABI_VERSION  _IOR(X6525_ION_IOC_MAGIC, 9, __u32)
+#define X6525_ION_IOC_PHY          _IOWR(X6525_ION_IOC_MAGIC, 11, struct x6525_ion_phy_data)
+
+struct x6525_ion_heap_map {
+	const char *ion_name;
+	__u32 ion_type;
+	__u32 ion_id;
+	const char *dma_heap_cached;
+	const char *dma_heap_uncached;
+	const char *dma_heap_fallback;
+};
+
+static const struct x6525_ion_heap_map x6525_ion_heaps[] = {
+	{ "ion_system_heap",    X6525_ION_HEAP_TYPE_SYSTEM, 0, "system",                "system-uncached",       "system"     },
+	{ "carveout_mm",        X6525_ION_HEAP_TYPE_DMA,    1, "uncached_carveout_mm",  "uncached_carveout_mm",  "dmabuf,cma" },
+	{ "carveout_fd",        X6525_ION_HEAP_TYPE_DMA,    4, "carveout_fd",           "carveout_fd",           "dmabuf,cma" },
+	{ "ion_protected_heap", X6525_ION_HEAP_TYPE_DMA,    5, "protected",             "protected",             NULL         },
+	{ "carveout_oemcrypto", X6525_ION_HEAP_TYPE_DMA,    7, "uncached_carveout_oem", "uncached_carveout_oem", NULL         },
+};
+
+static struct dma_heap *x6525_find_heap_for_entry(const struct x6525_ion_heap_map *m, __u32 flags)
+{
+	struct dma_heap *heap = NULL;
+	const char *primary = (flags & X6525_ION_FLAG_CACHED) ? m->dma_heap_cached : m->dma_heap_uncached;
+	const char *secondary = (flags & X6525_ION_FLAG_CACHED) ? m->dma_heap_uncached : m->dma_heap_cached;
+
+	if (primary) {
+		heap = dma_heap_find(primary);
+		if (!IS_ERR_OR_NULL(heap))
+			return heap;
+	}
+	if (secondary && (!primary || strcmp(secondary, primary) != 0)) {
+		heap = dma_heap_find(secondary);
+		if (!IS_ERR_OR_NULL(heap))
+			return heap;
+	}
+	if (m->dma_heap_fallback) {
+		heap = dma_heap_find(m->dma_heap_fallback);
+		if (!IS_ERR_OR_NULL(heap))
+			return heap;
+	}
+	return NULL;
+}
+
+static int x6525_ion_query_heaps(struct x6525_ion_heap_query *query)
+{
+	struct x6525_ion_heap_data __user *ubuf =
+		(struct x6525_ion_heap_data __user *)(uintptr_t)query->heaps;
+	struct x6525_ion_heap_data hdata;
+	struct dma_heap *heap;
+	__u32 i, cnt = 0, max_cnt = query->cnt;
+
+	if (query->reserved0 || query->reserved1 || query->reserved2)
+		return -EINVAL;
+
+	for (i = 0; i < ARRAY_SIZE(x6525_ion_heaps); i++) {
+		heap = x6525_find_heap_for_entry(&x6525_ion_heaps[i], X6525_ION_FLAG_CACHED);
+		if (!heap)
+			continue;
+		dma_heap_put(heap);
+
+		if (ubuf) {
+			if (cnt >= max_cnt)
+				break;
+			memset(&hdata, 0, sizeof(hdata));
+			strscpy(hdata.name, x6525_ion_heaps[i].ion_name, sizeof(hdata.name));
+			hdata.type = x6525_ion_heaps[i].ion_type;
+			hdata.heap_id = x6525_ion_heaps[i].ion_id;
+			if (copy_to_user(&ubuf[cnt], &hdata, sizeof(hdata)))
+				return -EFAULT;
+		}
+		cnt++;
+	}
+
+	query->cnt = cnt;
+	return 0;
+}
+
+static int x6525_ion_alloc_fd(__u64 len, __u32 heap_id_mask, __u32 flags)
+{
+	struct dma_heap *heap = NULL;
+	__u32 i;
+	int fd;
+
+	if (!len)
+		return -EINVAL;
+
+	for (i = 0; i < ARRAY_SIZE(x6525_ion_heaps); i++) {
+		if (!(heap_id_mask & (1U << x6525_ion_heaps[i].ion_id)))
+			continue;
+		heap = x6525_find_heap_for_entry(&x6525_ion_heaps[i], flags);
+		if (heap)
+			break;
+	}
+
+	/* Fallback for legacy overlay/fb/cma bitmasks not explicitly listed */
+	if (!heap && heap_id_mask) {
+		if (heap_id_mask & ~1U) {
+			heap = dma_heap_find("dmabuf,cma");
+			if (IS_ERR_OR_NULL(heap))
+				heap = NULL;
+		}
+		if (!heap)
+			heap = x6525_find_heap_for_entry(&x6525_ion_heaps[0], flags);
+	}
+
+	if (!heap) {
+		pr_err_ratelimited("x6525_ion_compat: no dma_heap for mask=0x%x flags=0x%x\n",
+				   heap_id_mask, flags);
+		return -ENODEV;
+	}
+
+	fd = dma_heap_bufferfd_alloc(heap, (size_t)len, O_RDWR | O_CLOEXEC, 0);
+	dma_heap_put(heap);
+	return fd;
+}
+
+static int x6525_ion_get_phys(int fd, __u64 *addr_out, __u64 *len_out)
+{
+	struct dma_buf *dmabuf;
+	int ret = -EPERM;
+
+	if (fd < 0)
+		return -EINVAL;
+
+	dmabuf = dma_buf_get(fd);
+	if (IS_ERR_OR_NULL(dmabuf))
+		return -EBADF;
+
+	if (dmabuf->ops == &carveout_heap_buf_ops) {
+		struct carveout_heap_buffer *cbuf = dmabuf->priv;
+
+		if (cbuf && cbuf->sg_table && cbuf->sg_table->sgl) {
+			*addr_out = (u64)sg_phys(cbuf->sg_table->sgl);
+			*len_out = (u64)cbuf->len;
+			ret = 0;
+		} else {
+			ret = -EINVAL;
+		}
+	} else if (dmabuf->exp_name && strstr(dmabuf->exp_name, "cma")) {
+		struct cma_heap_buffer *cmabuf = dmabuf->priv;
+
+		if (cmabuf && cmabuf->cma_pages) {
+			*addr_out = (u64)page_to_phys(cmabuf->cma_pages);
+			*len_out = (u64)cmabuf->len;
+			ret = 0;
+		} else {
+			ret = -EINVAL;
+		}
+	} else if (dmabuf->exp_name &&
+		   (!strcmp(dmabuf->exp_name, "system") ||
+		    !strcmp(dmabuf->exp_name, "system-uncached"))) {
+		if (dmabuf->size == PAGE_SIZE) {
+			struct system_heap_buffer *sbuf = dmabuf->priv;
+
+			if (sbuf && sbuf->sg_table.sgl) {
+				*addr_out = (u64)sg_phys(sbuf->sg_table.sgl);
+				*len_out = (u64)sbuf->len;
+				ret = 0;
+			} else {
+				ret = -EINVAL;
+			}
+		}
+	}
+
+	dma_buf_put(dmabuf);
+	return ret;
+}
+
+union x6525_ion_ioctl_arg {
+	struct x6525_ion_allocation_data allocation;
+	struct x6525_ion_heap_query query;
+	struct x6525_ion_phy_data phy;
+	__u32 abi_version;
+};
+
+static long x6525_ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+{
+	union x6525_ion_ioctl_arg data;
+	int ret = 0;
+
+	if (_IOC_SIZE(cmd) > sizeof(data))
+		return -EINVAL;
+
+	if (_IOC_DIR(cmd) & _IOC_WRITE) {
+		if (copy_from_user(&data, (void __user *)arg, _IOC_SIZE(cmd)))
+			return -EFAULT;
+	} else {
+		memset(&data, 0, sizeof(data));
+	}
+
+	switch (cmd) {
+	case X6525_ION_IOC_ALLOC: {
+		int fd = x6525_ion_alloc_fd(data.allocation.len,
+					    data.allocation.heap_id_mask,
+					    data.allocation.flags);
+		if (fd < 0)
+			return fd;
+		data.allocation.fd = fd;
+		break;
+	}
+	case X6525_ION_IOC_HEAP_QUERY:
+		ret = x6525_ion_query_heaps(&data.query);
+		break;
+	case X6525_ION_IOC_ABI_VERSION:
+		data.abi_version = X6525_ION_CURRENT_ABI_VERSION;
+		break;
+	case X6525_ION_IOC_PHY:
+		ret = x6525_ion_get_phys(data.phy.fd, &data.phy.addr, &data.phy.len);
+		break;
+	default:
+		return -ENOTTY;
+	}
+
+	if (!ret && (_IOC_DIR(cmd) & _IOC_READ)) {
+		if (copy_to_user((void __user *)arg, &data, _IOC_SIZE(cmd)))
+			return -EFAULT;
+	}
+	return ret;
+}
+
+static const struct file_operations x6525_ion_fops = {
+	.owner          = THIS_MODULE,
+	.unlocked_ioctl = x6525_ion_ioctl,
+	.compat_ioctl   = x6525_ion_ioctl,
+};
+
+static struct miscdevice x6525_ion_misc = {
+	.minor = MISC_DYNAMIC_MINOR,
+	.name  = "ion",
+	.fops  = &x6525_ion_fops,
+	.mode  = 0666,
+};
+
+static struct miscdevice x6525_sprd_ion_misc = {
+	.minor = MISC_DYNAMIC_MINOR,
+	.name  = "sprd_ion",
+	.fops  = &x6525_ion_fops,
+	.mode  = 0666,
+};
+
+static int x6525_ion_compat_init(void)
+{
+	int ret;
+
+	ret = misc_register(&x6525_ion_misc);
+	if (ret) {
+		pr_err("x6525_ion_compat: failed to register /dev/ion: %d\n", ret);
+		return ret;
+	}
+	ret = misc_register(&x6525_sprd_ion_misc);
+	if (ret) {
+		pr_err("x6525_ion_compat: failed to register /dev/sprd_ion: %d\n", ret);
+		misc_deregister(&x6525_ion_misc);
+		return ret;
+	}
+	pr_info("x6525_ion_compat: registered /dev/ion and /dev/sprd_ion (dma_heap bridge)\n");
+	return 0;
+}
+
 static int sprd_dmabuf_probe(struct platform_device *pdev)
 {
 	int i = 0, ret = -1;
@@ -1386,7 +1680,10 @@ static int sprd_dmabuf_probe(struct platform_device *pdev)
 out:
 	kfree(dmabuf_heaps);
 
-	return sprd_dmabuf_device_create();
+	ret = sprd_dmabuf_device_create();
+	if (!ret)
+		x6525_ion_compat_init();
+	return ret;
 }
 
 static const struct of_device_id sprd_dmabuf_ids[] = {
