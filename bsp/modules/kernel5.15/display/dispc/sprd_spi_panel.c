@@ -690,7 +690,7 @@ err:
 	return -ENODEV;
 }
 
-static int sprd_spi_panel_remove(struct spi_device *spi)
+static void sprd_spi_panel_remove(struct spi_device *spi)
 {
  	struct sprd_spi_panel *spi_panel = spi_get_drvdata(spi);
 
@@ -701,8 +701,6 @@ static int sprd_spi_panel_remove(struct spi_device *spi)
 
 	spi_panel->spi_dev = NULL;
 	spi_set_drvdata(spi, NULL);
-
- 	return 0;
 }
 
 static const struct spi_device_id spi_panel_id[] = {

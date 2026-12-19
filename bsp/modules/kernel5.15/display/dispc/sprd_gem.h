@@ -6,6 +6,7 @@
 #ifndef _SPRD_GEM_H_
 #define _SPRD_GEM_H_
 
+#include <linux/iosys-map.h>
 #include <drm/drm_gem.h>
 
 struct sprd_gem_obj {
@@ -29,7 +30,7 @@ int sprd_gem_prime_mmap(struct drm_gem_object *obj,
 struct sg_table *sprd_gem_prime_get_sg_table(struct drm_gem_object *obj);
 struct drm_gem_object *sprd_gem_prime_import_sg_table(struct drm_device *dev,
 		struct dma_buf_attachment *attach, struct sg_table *sgtb);
-int sprd_gem_prime_vmap(struct drm_gem_object *obj, struct dma_buf_map *map);
-void sprd_gem_prime_vunmap(struct drm_gem_object *obj, struct dma_buf_map *map);
+int sprd_gem_prime_vmap(struct drm_gem_object *obj, struct iosys_map *map);
+void sprd_gem_prime_vunmap(struct drm_gem_object *obj, struct iosys_map *map);
 
 #endif /* _SPRD_GEM_H_ */

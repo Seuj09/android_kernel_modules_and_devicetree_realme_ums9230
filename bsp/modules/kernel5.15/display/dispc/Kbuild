@@ -113,7 +113,6 @@ endif
 #
 ccflags-y := \
 	-I$(srctree)/include/linux \
-	-I$(srctree)/drivers/staging/android \
 	-I$(src)
 
 subdir-ccflags-y += -I$(srctree)/drivers/devfreq/apsys/
@@ -239,7 +238,8 @@ sprd-drm-y := \
 	sprd_drm.o \
 	sprd_dsc.o \
 	sprd_gem.o \
-	sprd_plane.o
+	sprd_plane.o \
+	x6525_odm_stubs.o
 
 INCLUDE_SUBDIR = \
 	$(src)/pike2/Kbuild \

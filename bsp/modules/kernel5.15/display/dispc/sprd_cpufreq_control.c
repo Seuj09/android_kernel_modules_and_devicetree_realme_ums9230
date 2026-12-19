@@ -31,9 +31,9 @@ static void force_big_core_max_freq_handler(void *data, struct cpufreq_policy *p
 		} else {
 
 			if (policy->freq_table_sorted == CPUFREQ_TABLE_SORTED_ASCENDING)
-				idx = cpufreq_table_find_index_al(policy, *target_freq);
+				idx = cpufreq_table_find_index_al(policy, *target_freq, false);
 			else
-				idx = cpufreq_table_find_index_dl(policy, *target_freq);
+				idx = cpufreq_table_find_index_dl(policy, *target_freq, false);
 		}
 
 		policy->cached_resolved_idx = idx;

@@ -4,10 +4,11 @@
  */
 
 #include <linux/dma-buf.h>
+#include <linux/mm.h>
 #include <linux/pm_runtime.h>
 
 #include <drm/drm_gem.h>
-#include <drm/drm_gem_cma_helper.h>
+#include <drm/drm_gem_dma_helper.h>
 #include <drm/drm_prime.h>
 
 #include "sprd_drm.h"
@@ -18,8 +19,8 @@
 static const struct drm_gem_object_funcs sprd_gem_object_funcs = {
 	.free = sprd_gem_free_object,
 	.get_sg_table = sprd_gem_prime_get_sg_table,
-	.vmap = drm_gem_cma_vmap,
-	.vm_ops = &drm_gem_cma_vm_ops,
+	.vmap = drm_gem_dma_object_vmap,
+	.vm_ops = &drm_gem_dma_vm_ops,
 };
 
 static struct sprd_gem_obj *sprd_gem_obj_create(struct drm_device *drm,
@@ -138,7 +139,7 @@ int sprd_gem_object_mmap(struct drm_gem_object *obj,
 	struct sprd_gem_obj *sprd_gem = to_sprd_gem_obj(obj);
 	int ret;
 
-	vma->vm_flags &= ~VM_PFNMAP;
+	vm_flags_clear(vma, VM_PFNMAP);
 	vma->vm_pgoff = 0;
 
 	ret = dma_mmap_wc(obj->dev->dev, vma,

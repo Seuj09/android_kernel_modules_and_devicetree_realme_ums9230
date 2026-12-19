@@ -15,7 +15,7 @@
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_drv.h>
-#include <drm/drm_gem_cma_helper.h>
+#include <drm/drm_gem_dma_helper.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <drm/drm_mipi_dsi.h>
 #include <drm/drm_of.h>
@@ -30,9 +30,6 @@
 #include "sprd_dsi.h"
 #include "sysfs/sysfs_display.h"
 
-#include <trace/hooks/drm_atomic.h>
-#include <trace/hooks/drm_framebuffer.h>
-
 #include <uapi/drm/sprd_drm_gsp.h>
 
 #ifdef CONFIG_DRM_SPRD_SPI
@@ -46,19 +43,6 @@
 #define DRIVER_MINOR	0
 
 #define SPRD_FENCE_WAIT_TIMEOUT 3000 /* ms */
-
-static void sprd_drm_atomic_check_modeset(void *data, struct drm_atomic_state *state,
-				struct drm_crtc *crtc, bool *allow)
-{
-	if(allow)
-		*allow = true;
-}
-
-static void sprd_atomic_remove_fb(void *data, struct drm_framebuffer *fb, bool *allow)
-{
-	if(allow)
-		*allow = true;
-}
 
 static bool boot_mode_check(const char *str)
 {
@@ -884,16 +868,6 @@ static int __init sprd_drm_init(void)
 		spi_register_driver(&sprd_spi_panel_driver);
 	}
 #endif
-
-	ret = register_trace_android_vh_drm_atomic_check_modeset(
-			sprd_drm_atomic_check_modeset, NULL);
-	if (ret)
-		return ret;
-
-	ret = register_trace_android_vh_atomic_remove_fb(
-			sprd_atomic_remove_fb, NULL);
-	if (ret)
-		return ret;
 
 	return 0;
 }

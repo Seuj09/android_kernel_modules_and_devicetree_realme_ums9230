@@ -22,14 +22,12 @@ struct drm_gsp_cfg_user32 {
 	u32 size;
 	u32 num;
 	bool split;
-	char version[32];
 	u32 config;
 };
 
 struct drm_gsp_capability32 {
 	u8 gsp_id;
 	u32 size;
-	char version[32];
 	u32 cap;
 };
 
@@ -47,7 +45,6 @@ static int sprd_gsp_trigger_compat_ioctl(struct file *file, unsigned int cmd, un
 	getparam.num = getparam32.num;
 	getparam.split = getparam32.split;
 	getparam.config = compat_ptr(getparam32.config);
-	strcpy(getparam.version, getparam32.version);
 
 	return drm_ioctl_kernel(file, sprd_gsp_trigger_ioctl, &getparam, 0);
 }
@@ -62,7 +59,6 @@ static int sprd_gsp_get_capability_compat_ioctl(struct file *file, unsigned int 
 
 	getparam.size = getparam32.size;
 	getparam.gsp_id = getparam32.gsp_id;
-	strcpy(getparam.version, getparam32.version);
 	getparam.cap = compat_ptr(getparam32.cap);
 	return drm_ioctl_kernel(file, sprd_gsp_get_capability_ioctl, &getparam, 0);
 }
