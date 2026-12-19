@@ -69,7 +69,7 @@ int get_bootargs(char *current_mode, char *boot_param)
 
 	if(s){
 		s += (strlen(boot_param) + 1);
-		while(*s != ' ')
+		while(*s != ' ' && *s != '\0')
 			*current_mode++ = *s++;
 		*current_mode = '\0';
 	} else {
@@ -81,13 +81,15 @@ int get_bootargs(char *current_mode, char *boot_param)
 EXPORT_SYMBOL(get_bootargs);
 
 
-static char *get_project_name()
+static char *get_project_name(void)
 {
 	struct device_node *cmdline_node;
 	const char *cmd_line = 0;
 	char *temp_name = 0;
 	int ret = 0;
 	cmdline_node = of_find_node_by_path("/chosen");
+	if (!cmdline_node)
+		return NULL;
 	ret = of_property_read_string(cmdline_node,"bootargs",&cmd_line);
 	if(!ret){
 		temp_name = strstr(cmd_line,"prj_name=");

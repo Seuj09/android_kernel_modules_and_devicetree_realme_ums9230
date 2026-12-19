@@ -1935,7 +1935,7 @@ static int sprd_panel_probe(struct mipi_dsi_device *slave)
 	return 0;
 }
 
-static int sprd_panel_remove(struct mipi_dsi_device *slave)
+static void sprd_panel_remove(struct mipi_dsi_device *slave)
 {
 	struct sprd_panel *panel = mipi_dsi_get_drvdata(slave);
 	int ret;
@@ -1956,7 +1956,6 @@ static int sprd_panel_remove(struct mipi_dsi_device *slave)
 	//drm_panel_detach(&panel->base);
 	drm_panel_remove(&panel->base);
 	DRM_INFO("%s() end!\n", __func__);
-	return 0;
 }
 
 static const struct of_device_id panel_of_match[] = {

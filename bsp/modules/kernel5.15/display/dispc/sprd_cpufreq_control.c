@@ -11,6 +11,7 @@
 #include <linux/sched.h>
 #include <trace/hooks/vendor_hooks.h>
 #include <trace/hooks/cpufreq.h>
+#include "sprd_cpufreq_control.h"
 
 struct cpufreq_policy *big_core_policy;
 static bool force_bigcore_maxfreq;

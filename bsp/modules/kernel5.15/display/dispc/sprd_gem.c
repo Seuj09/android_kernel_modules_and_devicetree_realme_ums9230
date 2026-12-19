@@ -8,7 +8,6 @@
 #include <linux/pm_runtime.h>
 
 #include <drm/drm_gem.h>
-#include <drm/drm_gem_dma_helper.h>
 #include <drm/drm_prime.h>
 
 #include "sprd_drm.h"
@@ -16,11 +15,17 @@
 
 //#define DUMB_CREATE_TIMES_LIMIT 10
 
+static const struct vm_operations_struct sprd_gem_vm_ops = {
+	.open = drm_gem_vm_open,
+	.close = drm_gem_vm_close,
+};
+
 static const struct drm_gem_object_funcs sprd_gem_object_funcs = {
 	.free = sprd_gem_free_object,
 	.get_sg_table = sprd_gem_prime_get_sg_table,
-	.vmap = drm_gem_dma_object_vmap,
-	.vm_ops = &drm_gem_dma_vm_ops,
+	.vmap = sprd_gem_prime_vmap,
+	.vunmap = sprd_gem_prime_vunmap,
+	.vm_ops = &sprd_gem_vm_ops,
 };
 
 static struct sprd_gem_obj *sprd_gem_obj_create(struct drm_device *drm,
@@ -220,4 +225,20 @@ struct drm_gem_object *sprd_gem_prime_import_sg_table(struct drm_device *drm,
 		sprd_gem->need_iommu = true;
 
 	return &sprd_gem->base;
+}
+
+int sprd_gem_prime_vmap(struct drm_gem_object *obj, struct iosys_map *map)
+{
+	struct sprd_gem_obj *sprd_gem = to_sprd_gem_obj(obj);
+
+	if (!sprd_gem->vaddr)
+		return -ENOMEM;
+
+	iosys_map_set_vaddr(map, sprd_gem->vaddr);
+	return 0;
+}
+
+void sprd_gem_prime_vunmap(struct drm_gem_object *obj, struct iosys_map *map)
+{
+	iosys_map_clear(map);
 }

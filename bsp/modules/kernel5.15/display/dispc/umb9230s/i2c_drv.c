@@ -271,7 +271,7 @@ void sprd_i2c_reset(void)
 		dev_err(i2c_dev->dev, "i2c soft reset failed, ret = %d\n", ret);
 }
 
-void sprd_i2c_enable()
+void sprd_i2c_enable(void)
 {
 	u32 tmp = I2C_OUT_OPT;
 	void __iomem *addr;

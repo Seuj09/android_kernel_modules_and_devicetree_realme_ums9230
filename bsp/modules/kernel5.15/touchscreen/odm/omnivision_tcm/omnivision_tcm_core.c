@@ -32,6 +32,7 @@
 #include <linux/kthread.h>
 #include <linux/interrupt.h>
 #include <linux/regulator/consumer.h>
+#include <uapi/linux/sched/types.h>
 #include "omnivision_tcm_core.h"
 #include "touch.h"
 

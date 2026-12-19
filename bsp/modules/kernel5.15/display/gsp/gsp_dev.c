@@ -1271,3 +1271,4 @@ MODULE_AUTHOR("yintian.tao <yintian.tao@spreadtrum.com>");
 MODULE_AUTHOR("Chen He <chen.he@unisoc.com>");
 MODULE_DESCRIPTION("SPRD DRM GSP Driver");
 MODULE_LICENSE("GPL v2");
+MODULE_IMPORT_NS(DMA_BUF);

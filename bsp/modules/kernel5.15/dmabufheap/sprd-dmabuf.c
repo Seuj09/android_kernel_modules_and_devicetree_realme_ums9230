@@ -1062,8 +1062,7 @@ int sprd_dmabuf_map_kernel(struct dma_buf *dmabuf, struct iosys_map *map)
 	if (!dmabuf)
 		return -EINVAL;
 
-	dmabuf->ops->begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
-	//ret = dmabuf->ops->vmap(dmabuf, &ptr);
+	dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 	ret = dma_buf_vmap(dmabuf, map);
 
 	return ret;
@@ -1076,7 +1075,7 @@ int sprd_dmabuf_unmap_kernel(struct dma_buf *dmabuf, struct iosys_map *map)
 		return -EINVAL;
 
 	dma_buf_vunmap(dmabuf, map);
-	dmabuf->ops->end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+	dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 
 	return 0;
 }
@@ -1701,4 +1700,5 @@ static struct platform_driver sprd_dmabuf_driver = {
 
 module_platform_driver(sprd_dmabuf_driver);
 MODULE_LICENSE("GPL v2");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_DESCRIPTION("Unisoc DMABUF Driver");
