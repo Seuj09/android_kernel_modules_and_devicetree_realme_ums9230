@@ -150,7 +150,7 @@ static void sprd_i2c_send_stop(void __iomem *addr, int stop)
 		writel(tmp | STP_EN, addr + I2C_CTL);
 }
 
-sprd_i2c_opt_mode(void __iomem *addr, int rw)
+static int sprd_i2c_opt_mode(void __iomem *addr, int rw)
 {
 	int cmd = readl(addr + I2C_CTL) & (~I2C_MODE);
 

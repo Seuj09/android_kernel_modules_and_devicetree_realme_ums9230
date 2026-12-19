@@ -5,6 +5,7 @@
 
 #include <linux/dma-buf.h>
 #include <linux/module.h>
+#include <drm/drm_blend.h>
 #include "sprd_corner.h"
 
 #define STEP (256)

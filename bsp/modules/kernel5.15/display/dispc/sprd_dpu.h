@@ -6,6 +6,7 @@
 #ifndef _SPRD_DPU_H_
 #define _SPRD_DPU_H_
 
+#include <drm/drm_blend.h>
 #include <drm/drm_crtc.h>
 #include <linux/bug.h>
 #include <linux/delay.h>

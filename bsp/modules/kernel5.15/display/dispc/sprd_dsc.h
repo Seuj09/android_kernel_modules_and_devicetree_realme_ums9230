@@ -13,7 +13,9 @@
 #define OFFSET_FRACTIONAL_BITS	11
 #define PPS_SIZE		128
 
+#ifndef MIN
 #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
+#endif
 
 struct dsc_range_cfg {
 	int  range_min_qp;

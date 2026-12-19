@@ -23,7 +23,11 @@
 #include <linux/types.h>
 #include <linux/trusty/smcall.h>
 #include <drm/gsp_r9p0_cfg.h>
+#if __has_include(<dt-bindings/soc/sprd,qogirn6pro-regs.h>)
 #include <dt-bindings/soc/sprd,qogirn6pro-regs.h>
+#else
+#define REG_PMU_APB_PD_DPU_VSP_CFG_0	0x0308
+#endif
 #include "../gsp_core.h"
 #include "../gsp_kcfg.h"
 #include "../gsp_debug.h"
@@ -35,7 +39,7 @@
 #include "gsp_coef_cal.h"
 #include "../gsp_interface.h"
 #include "gsp_hdr_param.h"
-#include "../drivers/trusty/trusty.h"
+#include <../drivers/trusty/trusty.h>
 #include "gsp_r9p0_dvfs.h"
 
 #define CORE_STS_NO_CHG 0
