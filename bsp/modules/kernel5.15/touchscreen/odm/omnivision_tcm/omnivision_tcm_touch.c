@@ -797,6 +797,8 @@ static int touch_set_input_params(void)
 {
 	struct ovt_tcm_hcd *tcm_hcd = touch_hcd->tcm_hcd;
 
+	pr_info("x6525 ovt_tcm: input params max_x=%u max_y=%u max_objects=%u\n",
+		touch_hcd->max_x, touch_hcd->max_y, touch_hcd->max_objects);
 	input_set_abs_params(touch_hcd->input_dev,
 			ABS_MT_POSITION_X, 0, touch_hcd->max_x, 0, 0);
 	input_set_abs_params(touch_hcd->input_dev,
@@ -991,9 +993,9 @@ static int touch_set_report_config(void)
 	touch_hcd->out.buf[idx++] = TOUCH_OBJECT_N_CLASSIFICATION;
 	touch_hcd->out.buf[idx++] = 4;
 	touch_hcd->out.buf[idx++] = TOUCH_OBJECT_N_X_POSITION;
-	touch_hcd->out.buf[idx++] = 12;
+	touch_hcd->out.buf[idx++] = 16;
 	touch_hcd->out.buf[idx++] = TOUCH_OBJECT_N_Y_POSITION;
-	touch_hcd->out.buf[idx++] = 12;
+	touch_hcd->out.buf[idx++] = 16;
 	touch_hcd->out.buf[idx++] = TOUCH_OBJECT_N_X_WIDTH;
 	touch_hcd->out.buf[idx++] = 16;
 	touch_hcd->out.buf[idx++] = TOUCH_OBJECT_N_Y_WIDTH;

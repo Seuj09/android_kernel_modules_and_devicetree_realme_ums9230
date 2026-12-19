@@ -42,8 +42,8 @@
 * Global variable or extern global variabls/functions
 *****************************************************************************/
 struct fts_test *fts_ftest;
-extern int touch_black_test;
-extern int tp_gesture;
+static int touch_black_test = 0;
+static int tp_gesture = 0;
 extern int fts_ex_mode_switch(enum _ex_mode mode, u8 value);
 struct test_funcs *test_func_list[] = {
     &test_func_ft8057,
@@ -1283,11 +1283,9 @@ void show_data_mc_sc(int *data)
 #if CSV_SUPPORT || TXT_SUPPORT
 static int fts_test_save_test_data(char *file_name, char *data_buf, int len)
 {
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
     struct file *pfile = NULL;
     char filepath[FILE_NAME_LENGTH] = { 0 };
     loff_t pos;
-    mm_segment_t old_fs;
 
     FTS_TEST_FUNC_ENTER();
     memset(filepath, 0, sizeof(filepath));
@@ -1301,15 +1299,11 @@ static int fts_test_save_test_data(char *file_name, char *data_buf, int len)
         return -EIO;
     }
 
-    old_fs = get_fs();
-    set_fs(KERNEL_DS);
     pos = 0;
-    vfs_write(pfile, data_buf, len, &pos);
+    kernel_write(pfile, data_buf, len, &pos);
     filp_close(pfile, NULL);
-    set_fs(old_fs);
 
     FTS_TEST_FUNC_EXIT();
-#endif
     return 0;
 }
 
@@ -2327,7 +2321,7 @@ static int fts_csv_show(struct seq_file *s, void *v)
 
 static int fts_csv_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, fts_csv_show, PDE_DATA(inode));
+    return single_open(file, fts_csv_show, pde_data(inode));
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0))
@@ -2804,7 +2798,7 @@ static int tp_gesture_read_func(struct seq_file *s, void *v)
 static int tp_gesture_open(struct inode *inode, struct file *file)
 {
     FTS_TEST_INFO("tp_gesture_open open!\n");
-    return single_open(file, tp_gesture_read_func, PDE_DATA(inode));
+    return single_open(file, tp_gesture_read_func, pde_data(inode));
 }
 
 
@@ -2878,7 +2872,7 @@ static int tp_charger_mode_read_func(struct seq_file *s, void *v)
 static int tp_charger_mode_open(struct inode *inode, struct file *file)
 {
     FTS_TEST_INFO("tp_charger_mode open!\n");
-    return single_open(file, tp_charger_mode_read_func, PDE_DATA(inode));
+    return single_open(file, tp_charger_mode_read_func, pde_data(inode));
 }
 
 static ssize_t tp_charger_mode_write(struct file *file, const char *buff,
@@ -2943,7 +2937,7 @@ static int tp_headset_mode_read_func(struct seq_file *s, void *v)
 static int tp_headset_mode_open(struct inode *inode, struct file *file)
 {
     FTS_TEST_INFO("tp_headset_mode open!\n");
-    return single_open(file, tp_headset_mode_read_func, PDE_DATA(inode));
+    return single_open(file, tp_headset_mode_read_func, pde_data(inode));
 }
 
 static ssize_t tp_headset_mode_write(struct file *file, const char *buff,
@@ -3004,7 +2998,7 @@ static int tp_smart_touch_read_func(struct seq_file *s, void *v)
 static int tp_smart_touch_open(struct inode *inode, struct file *file)
 {
     FTS_TEST_INFO("tp_smart_touch open!\n");
-    return single_open(file, tp_smart_touch_read_func, PDE_DATA(inode));
+    return single_open(file, tp_smart_touch_read_func, pde_data(inode));
 }
 
 static ssize_t tp_smart_touch_write(struct file *file, const char *buff,
@@ -3069,7 +3063,7 @@ static int tp_force_water_mode_read_func(struct seq_file *s, void *v)
 static int tp_force_water_mode_open(struct inode *inode, struct file *file)
 {
     FTS_TEST_INFO("tp_force_water_mode open!\n");
-    return single_open(file, tp_force_water_mode_read_func, PDE_DATA(inode));
+    return single_open(file, tp_force_water_mode_read_func, pde_data(inode));
 }
 
 static const struct proc_ops tp_force_water_mode_proc_fops = {

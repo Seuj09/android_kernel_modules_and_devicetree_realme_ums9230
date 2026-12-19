@@ -222,14 +222,13 @@ static int ovt_tcm_suspend(struct device *dev);
 static int ovt_tcm_resume(struct device *dev);
 
 extern struct touch_panel tp_interface;
-extern void get_hardware_info_data(enum hardware_id id, const void *data);
 static char firmware_version[18] = {'H','U','L','K','_','C','W','_','B','8','_','T','D'};
 int g_firmware_version = 0; //0old,1new,2limu,3td4160B
 EXPORT_SYMBOL(g_firmware_version);
 static char lcd_name[100];
 #define LCD_NAME_td4160b "lcd_td4160b_cw_boe_mipi_hd"
-#define LCD_NAME_NEW "lcd_td4160_cw_new_mipi_hd"
-#define LCD_NAME_OLD "lcd_td4160_cw_old_mipi_hd"
+#define LCD_NAME_NEW "lcd_td4160_hx_mipi_hdp"
+#define LCD_NAME_OLD "lcd_td4160_txd_mipi_hdp"
 #define LCD_NAME_LIMU "lcd_td4160_cw_mipi_hd"
 
 int g_usb_charger_connect_state = 0;
@@ -288,7 +287,7 @@ static int get_bootargs(char *current_mode, char *boot_param)
 
 	if(s){
 		s += (strlen(boot_param) + 1);
-		while(*s != ' ')
+		while(*s != ' ' && *s != '\0')
 			*current_mode++ = *s++;
 		*current_mode = '\0';
 	} else {
@@ -303,7 +302,6 @@ static void ovt_get_tp_fw_ver(struct ovt_tcm_hcd *tcm_hcd)
 	struct ovt_tcm_hcd *tcm_hcd_tmp = tcm_hcd;
 	char str[3] = {0};
 
-	get_hardware_info_data(HWID_CTP_DRIVER, "omnivision_tcm");
 	printk("driver_name:omnivision_tcm\n");
 
 	snprintf(str, 3,
@@ -325,7 +323,6 @@ static void ovt_get_tp_fw_ver(struct ovt_tcm_hcd *tcm_hcd)
 	}
 	firmware_version[16] = str[1];
 
-	get_hardware_info_data(HWID_CTP_FW_INFO, firmware_version);
 	printk("firmware_version:%s\n",firmware_version);
 }
 

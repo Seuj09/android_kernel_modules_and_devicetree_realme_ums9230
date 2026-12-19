@@ -104,8 +104,8 @@ static int nvt_mtk_drm_notifier_callback(struct notifier_block *nb,
 uint32_t ENG_RST_ADDR  = 0x7FFF80;
 uint32_t SPI_RD_FAST_ADDR = 0;	//read from dtsi
 bool nvt_debug_flag = false;
-#define LCD_NAME_NT36528_BOE "lcd_nt36528_boe_mipi_hdp"
-#define LCD_NAME_NT36528_KTI "lcd_nt36528_kti_mipi_hdp"
+#define LCD_NAME_NT36528_BOE "lcd_nt36528_djn_mipi_hdp"
+#define LCD_NAME_NT36528_KTI "nt36528"
 
 #if TOUCH_KEY_NUM > 0
 const uint16_t touch_key_array[TOUCH_KEY_NUM] = {
@@ -2595,7 +2595,7 @@ Description:
 return:
 	Executive outcomes. 0---succeed.
 *******************************************************/
-static int32_t nvt_ts_remove(struct spi_device *client)
+static void nvt_ts_remove(struct spi_device *client)
 {
 	NVT_LOG("Removing driver...\n");
 
@@ -2684,8 +2684,6 @@ static int32_t nvt_ts_remove(struct spi_device *client)
 		kfree(ts);
 		ts = NULL;
 	}
-
-	return 0;
 }
 
 static void nvt_ts_shutdown(struct spi_device *client)

@@ -672,13 +672,11 @@ static int ovt_tcm_spi_probe(struct spi_device *spi)
 	return 0;
 }
 
-static int ovt_tcm_spi_remove(struct spi_device *spi)
+static void ovt_tcm_spi_remove(struct spi_device *spi)
 {
 	ovt_tcm_spi_device->dev.platform_data = NULL;
 
 	platform_device_unregister(ovt_tcm_spi_device);
-
-	return 0;
 }
 
 static const struct spi_device_id ovt_tcm_id_table[] = {

@@ -479,7 +479,7 @@ static int fts_ts_probe(struct spi_device *spi)
     return 0;
 }
 
-static int fts_ts_remove(struct spi_device *spi)
+static void fts_ts_remove(struct spi_device *spi)
 {
     struct fts_ts_data *ts_data = spi_get_drvdata(spi);
     FTS_FUNC_ENTER();
@@ -489,7 +489,6 @@ static int fts_ts_remove(struct spi_device *spi)
         kfree_safe(ts_data);
     }
     FTS_FUNC_EXIT();
-    return 0;
 }
 
 #if defined(CONFIG_PM) && FTS_PATCH_COMERR_PM
@@ -584,7 +583,7 @@ static int get_bootargs(char *current_mode, char *boot_param)
 
 	if(s){
 		s += (strlen(boot_param) + 1);
-		while(*s != ' ')
+		while(*s != ' ' && *s != '\0')
 			*current_mode++ = *s++;
 		*current_mode = '\0';
 	} else {

@@ -20,7 +20,6 @@ KO_MODULE_SRC += $(wildcard $(KO_MODULE_PATH)/*.c)
 #
 # Build Options
 #
-ccflags-y += -DDEBUG
 
 #
 # Final Objects

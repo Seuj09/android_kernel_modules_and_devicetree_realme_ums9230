@@ -36,8 +36,8 @@
 
 #define ENABLE_SYS_ZEROFLASH true
 
-#define FW_IMAGE_NAME_PANEL_CHUANGWEI_0 "hdl_firmware_0.img"
-#define FW_IMAGE_NAME_PANEL_CHUANGWEI_1 "hdl_firmware_1.img"
+#define FW_IMAGE_NAME_PANEL_CHUANGWEI_0 "hdl_firmware_00.img"
+#define FW_IMAGE_NAME_PANEL_CHUANGWEI_1 "hdl_firmware_01.img"
 #define FW_IMAGE_NAME_PANEL_LIMU "hdl_firmware_limu.img"
 #define FW_IMAGE_NAME_PANEL_CHUANGWEI_b "hdl_firmware_b.img"
 
@@ -526,7 +526,7 @@ static int zeroflash_get_fw_image(void)
 		zeroflash_hcd->fw_entry = NULL;
 		zeroflash_hcd->image = NULL;
 	} else {
-		msleep(10000); //power on case, sleep 10s to get the file system img
+		msleep(2000); //power on case, sleep 2s to get the file system img
 	}
 	if (zeroflash_hcd->image == NULL) {
 		switch (g_firmware_version)
@@ -548,6 +548,10 @@ static int zeroflash_get_fw_image(void)
 			retval = request_firmware(&zeroflash_hcd->fw_entry,
 					FW_IMAGE_NAME_PANEL_CHUANGWEI_1,
 					tcm_hcd->pdev->dev.parent);
+			if (retval < 0)
+				retval = request_firmware(&zeroflash_hcd->fw_entry,
+						"hdl_firmware_02.img",
+						tcm_hcd->pdev->dev.parent);
 			printk("success to request %s\n",
 					FW_IMAGE_NAME_PANEL_CHUANGWEI_1);
 			if (retval < 0) {

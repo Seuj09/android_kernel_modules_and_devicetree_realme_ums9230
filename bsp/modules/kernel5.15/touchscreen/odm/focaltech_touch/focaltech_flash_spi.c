@@ -34,7 +34,6 @@
 *****************************************************************************/
 #include "focaltech_core.h"
 #include "focaltech_flash.h"
-#include "linux/hardware_info.h"
 
 /*****************************************************************************
 * Private constant and macro definitions using #define
@@ -760,12 +759,10 @@ err_fw_download:
 #if (GKI_FORMAT == 0)
 static int fts_read_file_default(char *file_name, u8 **file_buf)
 {
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
     int ret = 0;
     char file_path[FILE_NAME_LENGTH] = { 0 };
     struct file *filp = NULL;
     struct inode *inode;
-    mm_segment_t old_fs;
     loff_t pos;
     loff_t file_len = 0;
 
@@ -781,34 +778,21 @@ static int fts_read_file_default(char *file_name, u8 **file_buf)
         return -ENOENT;
     }
 
-#if 1
-    inode = filp->f_inode;
-#else
-    /* reserved for linux earlier verion */
-    inode = filp->f_dentry->d_inode;
-#endif
-
-    file_len = inode->i_size;
+    inode = file_inode(filp);
+    file_len = i_size_read(inode);
     *file_buf = (u8 *)vmalloc(file_len);
     if (NULL == *file_buf) {
         FTS_ERROR("file buf malloc fail");
         filp_close(filp, NULL);
         return -ENOMEM;
     }
-    old_fs = get_fs();
-    set_fs(KERNEL_DS);
     pos = 0;
-    ret = vfs_read(filp, *file_buf, file_len , &pos);
+    ret = kernel_read(filp, *file_buf, file_len, &pos);
     if (ret < 0)
         FTS_ERROR("read file fail");
     FTS_INFO("file len:%d read len:%d pos:%d", (u32)file_len, ret, (u32)pos);
     filp_close(filp, NULL);
-    set_fs(old_fs);
     return ret;
-#else
-    FTS_INFO("not support vfs_read to get fw file");
-    return -EINVAL;
-#endif
 }
 #endif
 
@@ -993,13 +977,7 @@ static int fts_fw_resume(bool need_reset, enum FW_TYPE fw_type)
     }
 
     if (FTS_FW_REQUEST_SUPPORT) {
-	if (strstr(lcd_name,LCD_NAME_LT)) {
-	snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
-                 FTS_FW_NAME_PREX_WITH_REQUEST, upg->module_info->vendor_name);
-	} else if (strstr(lcd_name,LCD_NAME_HK)) {
-	snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
-                 FTS_FW_NAME_PREX_WITH_REQUEST_HK, upg->module_info->vendor_name);
-				}
+	snprintf(fwname, FILE_NAME_LENGTH, "focaltech_ts_fw.bin");
         ret = request_firmware(&fw, fwname, upg->ts_data->dev);
         if (ret == 0) {
             FTS_INFO("firmware(%s) request successfully", fwname);
@@ -1214,15 +1192,7 @@ static int fts_get_fw_file_via_request_firmware(struct fts_upgrade *upg)
     const struct firmware *fw = NULL;
     u8 *tmpbuf = NULL;
     char fwname[FILE_NAME_LENGTH] = { 0 };
-	if (strstr(lcd_name,LCD_NAME_LT)) {
-	snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
-             FTS_FW_NAME_PREX_WITH_REQUEST, \
-             upg->module_info->vendor_name);
-    } else if (strstr(lcd_name,LCD_NAME_HK)) {
-	snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
-             FTS_FW_NAME_PREX_WITH_REQUEST_HK, \
-             upg->module_info->vendor_name);
-	}
+	snprintf(fwname, FILE_NAME_LENGTH, "focaltech_ts_fw.bin");
 
     ret = request_firmware(&fw, fwname, upg->ts_data->dev);
     if (0 == ret) {
@@ -1326,8 +1296,6 @@ void  get_tp_fw_ver(void)
         snprintf(buf, sizeof(buf), "%02x", fwver);
         firmware_version[12] = buf[0];
         firmware_version[13] = buf[1];
-        get_hardware_info_data(HWID_CTP_FW_INFO,firmware_version);
-        get_hardware_info_data(HWID_CTP_DRIVER, FTS_HWID_CTP_DRIVER);
     }
 }
 

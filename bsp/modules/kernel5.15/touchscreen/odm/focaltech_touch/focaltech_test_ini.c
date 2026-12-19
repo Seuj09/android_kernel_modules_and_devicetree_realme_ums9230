@@ -226,7 +226,6 @@ static int fts_atoi(char *nptr)
 }
 
 #if (GKI_FORMAT == 0)
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
 static int fts_test_get_ini_size(char *config_name)
 {
     struct file *pfile = NULL;
@@ -247,13 +246,8 @@ static int fts_test_get_ini_size(char *config_name)
         return -EIO;
     }
 
-#if 1
-    inode = pfile->f_inode;
-#else
-    /* reserved for linux earlier verion */
-    inode = pfile->f_dentry->d_inode;
-#endif
-    fsize = inode->i_size;
+    inode = file_inode(pfile);
+    fsize = i_size_read(inode);
     filp_close(pfile, NULL);
 
     FTS_TEST_FUNC_ENTER();
@@ -268,7 +262,6 @@ static int fts_test_read_ini_data(char *config_name, char *config_buf)
     off_t fsize = 0;
     char filepath[FILE_NAME_LENGTH] = { 0 };
     loff_t pos = 0;
-    mm_segment_t old_fs;
 
     FTS_TEST_FUNC_ENTER();
 
@@ -283,28 +276,18 @@ static int fts_test_read_ini_data(char *config_name, char *config_buf)
         return -EIO;
     }
 
-#if 1
-    inode = pfile->f_inode;
-#else
-    /* reserved for linux earlier verion */
-    inode = pfile->f_dentry->d_inode;
-#endif
-    fsize = inode->i_size;
-    old_fs = get_fs();
-    set_fs(KERNEL_DS);
+    inode = file_inode(pfile);
+    fsize = i_size_read(inode);
     pos = 0;
-    vfs_read(pfile, config_buf, fsize, &pos);
+    kernel_read(pfile, config_buf, fsize, &pos);
     filp_close(pfile, NULL);
-    set_fs(old_fs);
 
     FTS_TEST_FUNC_EXIT();
     return 0;
 }
-#endif
 
 static int fts_test_get_ini_default(struct ini_data *ini, char *fwname)
 {
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
     int ret = 0;
     int inisize = 0;
 
@@ -331,10 +314,6 @@ static int fts_test_get_ini_default(struct ini_data *ini, char *fwname)
     ini->data[inisize] = '\n';  /* last line is null line */
 
     return 0;
-#else
-    FTS_TEST_INFO("not support vfs_read to get ini file");
-    return -EINVAL;
-#endif
 }
 #endif
 

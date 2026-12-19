@@ -34,7 +34,7 @@
 #include <linux/seq_file.h>
 #include <linux/delay.h>
 #include <linux/slab.h>
-#include <asm/uaccess.h>
+#include <linux/uaccess.h>
 #include <linux/gpio.h>
 #include <linux/kthread.h>
 #include <linux/interrupt.h>
@@ -49,7 +49,6 @@
 #include <linux/syscalls.h>
 #include <linux/mount.h>
 #include <linux/device.h>
-#include <linux/genhd.h>
 #include <linux/namei.h>
 #include <linux/fs.h>
 #include <linux/shmem_fs.h>
@@ -1554,9 +1553,7 @@ static int dev_mkdir(const char *name, umode_t mode)
 	if (IS_ERR(dentry))
 		return PTR_ERR(dentry);
 
-	err = vfs_mkdir(d_inode(path.dentry), dentry, mode);
-	if (!err)
-		/* mark as kernel-created inode */
+	err = vfs_mkdir(mnt_user_ns(path.mnt), d_inode(path.dentry), dentry, mode);
 	done_path_create(&path, dentry);
 	return err;
 }
@@ -1564,7 +1561,6 @@ static int dev_mkdir(const char *name, umode_t mode)
 static int testing_do_testing(void)
 {
 	int retval;
-    mm_segment_t old_fs;
     int error_count = 0;
     uint8_t file_path[256];
 	struct file *fp = NULL;
@@ -1616,7 +1612,7 @@ static int testing_do_testing(void)
 	}
 #endif
 
-	rtc_time_to_tm(get_seconds(), &rtc_now_time);
+	rtc_time64_to_tm(ktime_get_real_seconds(), &rtc_now_time);
 	LOGN(tcm_hcd->pdev->dev.parent,
 				"try to mkdir! %d\n", dev_mkdir("/sdcard/TpTestReport", S_IRUGO | S_IWUSR));
 	if (error_count) {
@@ -1631,20 +1627,16 @@ static int testing_do_testing(void)
             rtc_now_time.tm_hour, rtc_now_time.tm_min, rtc_now_time.tm_sec);
 	}
 
-    old_fs = get_fs();
-    set_fs(KERNEL_DS);
     fp = filp_open(file_path, O_WRONLY | O_CREAT | O_TRUNC, 0);
     if (IS_ERR_OR_NULL(fp)) {
         printk("ovt tcm Open log file '%s' failed.\n", file_path);
 
 		snprintf(g_testing_output_buf + strlen(g_testing_output_buf), OUTPUT_TO_CSV_STRING_LEN - strlen(g_testing_output_buf),
 			"can not open file:%s\n", file_path);
-        set_fs(old_fs);
         goto sys_err;
     }
 
 	pos = 0;
-	// vfs_write(fp, g_testing_output_buf, strlen(g_testing_output_buf), &pos);
 	kernel_write(fp, g_testing_output_buf, strlen(g_testing_output_buf), &pos);
 
 	if (!IS_ERR_OR_NULL(fp)) {
@@ -1652,7 +1644,6 @@ static int testing_do_testing(void)
 		filp_close(fp, NULL);
 		fp = NULL;
 	}
-    set_fs(old_fs);
 
 sys_err:
 	if (error_count) {
@@ -1663,7 +1654,6 @@ sys_err:
 static int testing_do_black_testing(void)
 {
 	int retval;
-    mm_segment_t old_fs;
     int error_count = 0;
     uint8_t file_path[256];
 	struct file *fp = NULL;
@@ -1710,7 +1700,7 @@ static int testing_do_black_testing(void)
 	}
 #endif
 
-	rtc_time_to_tm(get_seconds(), &rtc_now_time);
+	rtc_time64_to_tm(ktime_get_real_seconds(), &rtc_now_time);
 	if (error_count) {
 		//test fail result
 		sprintf(file_path, "/sdcard/TpTestReport/tp_%s_black_test_data_%02d%02d%02d-%02d%02d%02d-fail.csv", tcm_hcd->id_info.part_number,
@@ -1723,20 +1713,16 @@ static int testing_do_black_testing(void)
             rtc_now_time.tm_hour, rtc_now_time.tm_min, rtc_now_time.tm_sec);
 	}
 
-    old_fs = get_fs();
-    set_fs(KERNEL_DS);
     fp = filp_open(file_path, O_WRONLY | O_CREAT | O_TRUNC, 0);
     if (IS_ERR_OR_NULL(fp)) {
         printk("ovt tcm Open log file '%s' failed.\n", file_path);
 
 		snprintf(g_testing_output_buf + strlen(g_testing_output_buf), OUTPUT_TO_CSV_STRING_LEN - strlen(g_testing_output_buf),
 			"can not open file:%s\n", file_path);
-        set_fs(old_fs);
         goto sys_err;
     }
 
 	pos = 0;
-	// vfs_write(fp, g_testing_output_buf, strlen(g_testing_output_buf), &pos);
 	kernel_write(fp, g_testing_output_buf, strlen(g_testing_output_buf), &pos);
 
 	if (!IS_ERR_OR_NULL(fp)) {
@@ -1744,7 +1730,6 @@ static int testing_do_black_testing(void)
 		filp_close(fp, NULL);
 		fp = NULL;
 	}
-    set_fs(old_fs);
 
 sys_err:
 	if (error_count) {
@@ -2204,23 +2189,23 @@ static void black_screen_test_fun(struct seq_file *s)
 
 static int baseline_test_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, tp_testing_do_testing_func, PDE_DATA(inode));
+    return single_open(file, tp_testing_do_testing_func, pde_data(inode));
 }
 static int black_screen_test_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, tp_testing_do_testing_black_func, PDE_DATA(inode));
+    return single_open(file, tp_testing_do_testing_black_func, pde_data(inode));
 }
 static int tp_gesture_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, tp_gesture_read_func, PDE_DATA(inode));
+    return single_open(file, tp_gesture_read_func, pde_data(inode));
 }
 static int charge_detect_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, charge_detect_read_func, PDE_DATA(inode));
+    return single_open(file, charge_detect_read_func, pde_data(inode));
 }
 static int headset_detect_open(struct inode *inode, struct file *file)
 {
-    return single_open(file, headset_detect_read_func, PDE_DATA(inode));
+    return single_open(file, headset_detect_read_func, pde_data(inode));
 }
 static ssize_t black_test_write(struct file *file, const char *buff,
 									size_t len, loff_t *pos)

@@ -143,8 +143,8 @@
 
 
 #define FTS_HI_RES_X_MAX                    16
-#define LCD_NAME_LT   "lcd_ft8057p_ld_mipi_hd"
-#define LCD_NAME_HK   "lcd_ft8057p_s_ld_mipi_hd"
+#define LCD_NAME_LT   "lcd_ft8057s_dpt_mipi_hdp"
+#define LCD_NAME_HK   "ft8057"
 
 
 

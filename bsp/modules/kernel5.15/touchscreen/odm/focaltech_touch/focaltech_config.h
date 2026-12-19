@@ -205,8 +205,8 @@
 /*
  * choose your ic chip type of focaltech
  */
-#define FTS_CHIP_TYPE   _FT8057P
-//#define FTS_CHIP_TYPE   _FT8057S
+//#define FTS_CHIP_TYPE   _FT8057P
+#define FTS_CHIP_TYPE   _FT8057S
 
 /******************* Enables *********************/
 /*********** 1 to enable, 0 to disable ***********/

@@ -53,7 +53,7 @@
 #include <linux/platform_data/spi-mt65xx.h>
 #endif
 
-#define NVT_DEBUG 1
+#define NVT_DEBUG 0
 
 //---GPIO number---
 #define NVTTOUCH_RST_PIN 980
@@ -136,8 +136,8 @@ extern const uint16_t gesture_key_array[];
 /*bsp:add for bringup by guoxin.zhu 20230626 end*/
 
 #define BOOT_UPDATE_FIRMWARE 1
-#define BOOT_UPDATE_FIRMWARE_NAME "nt36528_truly_ts_fw.bin"
-#define MP_UPDATE_FIRMWARE_NAME   "nt36528_ts_mp.bin"
+#define BOOT_UPDATE_FIRMWARE_NAME "novatek_ts_fw.bin"
+#define MP_UPDATE_FIRMWARE_NAME   "novatek_ts_mp.bin"
 #define POINT_DATA_CHECKSUM 1
 #define POINT_DATA_CHECKSUM_LEN 65
 #define NVT_PM_WAIT_BUS_RESUME_COMPLETE 1

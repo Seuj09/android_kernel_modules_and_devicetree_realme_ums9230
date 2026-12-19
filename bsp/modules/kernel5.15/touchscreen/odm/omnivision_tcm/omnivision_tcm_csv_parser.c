@@ -3,7 +3,7 @@
 #include <linux/seq_file.h>
 #include <linux/delay.h>
 #include <linux/slab.h>
-#include <asm/uaccess.h>
+#include <linux/uaccess.h>
 
 #include "omnivision_tcm_testing.h"
 
@@ -106,10 +106,7 @@ int ovt_tcm_parse_csvfile(char *file_path, char *target_name, int32_t  *data, in
 	int32_t read_ret = 0;
 	char *buf = NULL;
 	char *ptr = NULL;
-	mm_segment_t org_fs;
 	loff_t pos = 0;
-	org_fs = get_fs();
-	set_fs(KERNEL_DS);
 
 	if(NULL == file_path) {
 		printk("ovt tcm csv parser:  file path pointer is NULL\n");
@@ -132,7 +129,7 @@ int ovt_tcm_parse_csvfile(char *file_path, char *target_name, int32_t  *data, in
 		goto exit_free;
 	}
 
-	ret = vfs_stat(file_path, &stat);
+	ret = vfs_getattr(&fp->f_path, &stat, STATX_SIZE, AT_STATX_SYNC_AS_STAT);
 	if(ret) {
 		printk("ovt tcm csv parser:  %s, failed to get file stat.\n", __func__);
 		ret = -ENOENT;
@@ -146,7 +143,6 @@ int ovt_tcm_parse_csvfile(char *file_path, char *target_name, int32_t  *data, in
 		goto exit_free;
 	}
 
-	// read_ret = vfs_read(fp, buf, stat.size, &pos);
 	read_ret = kernel_read(fp, buf, stat.size, &pos);
 	if (read_ret > 0) {
 		buf[stat.size] = '\0';
@@ -186,7 +182,6 @@ int ovt_tcm_parse_csvfile(char *file_path, char *target_name, int32_t  *data, in
 	ret = 0;
 exit_free:
 	printk("ovt tcm csv parser: %s exit free\n", __func__);
-	set_fs(org_fs);
 	if(buf) {
 		printk("ovt tcm csv parser: kfree buf\n");
 		kfree(buf);
