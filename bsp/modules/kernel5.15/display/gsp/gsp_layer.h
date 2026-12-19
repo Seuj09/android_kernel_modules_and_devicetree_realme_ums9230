@@ -44,14 +44,11 @@ struct cma_heap_buffer {
 	struct list_head attachments;
 	struct mutex lock;
 	unsigned long len;
-	struct sg_table sg_table;
 	struct page *cma_pages;
 	struct page **pages;
 	pgoff_t pagecount;
 	int vmap_cnt;
 	void *vaddr;
-
-	bool uncached;
 };
 
 int gsp_layer_get_dmabuf(struct gsp_layer *layer);

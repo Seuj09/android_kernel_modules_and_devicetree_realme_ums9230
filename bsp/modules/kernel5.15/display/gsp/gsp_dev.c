@@ -597,7 +597,7 @@ int gsp_dev_resume_wait(struct gsp_dev *gsp)
 int sprd_gsp_get_capability_ioctl(struct drm_device *drm_dev, void *data,
 			 struct drm_file *file)
 {
-	char version[32];
+	/* x6525: 5.4 GSP ioctl ABI (no version[32] field) */
 	int ret = -1;
 	struct platform_device *pdev = NULL;
 	struct gsp_dev *gsp = NULL;
@@ -611,7 +611,6 @@ int sprd_gsp_get_capability_ioctl(struct drm_device *drm_dev, void *data,
 	gsp_id = drm_capa->gsp_id;
 	priv = drm_dev->dev_private;
 	size = drm_capa->size;
-	strcpy(version, drm_capa->version);
 
 	if (IS_ERR_OR_NULL(priv)) {
 		GSP_ERR("null priv\n");
@@ -623,22 +622,9 @@ int sprd_gsp_get_capability_ioctl(struct drm_device *drm_dev, void *data,
 		return -1;
 	}
 
-	if(size == GSP_CAPA && strcmp("init", version) == 0){
-		GSP_DEV_DEBUG(dev, "frist get capality\n");
-	} else if(size == LITE_R2P0_CAPA && strcmp(GSP_LITE_R2P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == LITE_R3P0_CAPA && strcmp(GSP_LITE_R3P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == LITE_R4P0_CAPA && strcmp(GSP_LITE_R4P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == R6P0_CAPA && strcmp(GSP_R6P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == R8P0_CAPA && strcmp(GSP_R8P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == R9P0_CAPA && strcmp(GSP_R9P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else {
-		GSP_DEV_ERR(dev, "get capability size or version exceed error\n");
+	if (size < sizeof(*capa)) {
+		GSP_DEV_ERR(dev, "size: %zu less than request: %zu.\n",
+			size, sizeof(struct gsp_capability));
 		return -1;
 	}
 
@@ -690,7 +676,6 @@ EXPORT_SYMBOL(sprd_gsp_get_capability_ioctl);
 int sprd_gsp_trigger_ioctl(struct drm_device *drm_dev, void *data,
 			 struct drm_file *file)
 {
-	char version[32];
 	int ret = -1;
 	int cnt = 0;
 	bool async = false;
@@ -745,30 +730,17 @@ int sprd_gsp_trigger_ioctl(struct drm_device *drm_dev, void *data,
 	split = cmd->split;
 	size = cmd->size;
 	start = ktime_get();
-	strcpy(version, cmd->version);
 
-	GSP_DEV_DEBUG(dev, "async: %d, split: %d, cnt: %d, version: %s\n",
-			async, split, cnt, version);
+	GSP_DEV_DEBUG(dev, "async: %d, split: %d, cnt: %d\n",
+			async, split, cnt);
 	if (cnt > GSP_MAX_IO_CNT(gsp) || cnt < 1) {
 		GSP_DEV_ERR(dev, "request error number kcfgs\n");
 		ret = -EINVAL;
 		goto exit;
 	}
 
-	if(size == LITE_R2P0_CFG && strcmp(GSP_LITE_R2P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == LITE_R3P0_CFG && strcmp(GSP_LITE_R3P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == LITE_R4P0_CFG && strcmp(GSP_LITE_R4P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == R6P0_CFG && strcmp(GSP_R6P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == R8P0_CFG && strcmp(GSP_R8P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else if(size == R9P0_CFG && strcmp(GSP_R9P0_NAME, version) == 0) {
-		GSP_DEV_DEBUG(dev, "board version is: %s\n", version);
-	} else {
-		GSP_DEV_ERR(dev, "error parameters size is: %zu, version is: %s\n", size, version);
+	if (size < sizeof(struct gsp_cfg)) {
+		GSP_DEV_ERR(dev, "error base cfg size: %zu\n", size);
 		ret = -EINVAL;
 		goto exit;
 	}

@@ -645,14 +645,24 @@ int gsp_kcfg_iommu_map(struct gsp_kcfg *kcfg)
 		if ((strcmp(dmabuf->exp_name, "system") &&
 		     strcmp(dmabuf->exp_name, "system-uncached"))) {
 			GSP_DEBUG("layer[%d] no need to iommu map\n", gsp_layer_to_type(layer));
-			if (!strcmp(dmabuf->exp_name, "uncached_carveout_mm")) {
+			if (strstr(dmabuf->exp_name, "cma")) {
 				GSP_DEBUG("layer[%d] use cma buffer", gsp_layer_to_type(layer));
 				buffer2 = (struct cma_heap_buffer *)dmabuf->priv;
-				phy_addr = sg_phys(buffer2->sg_table.sgl);
+				if (!buffer2 || !buffer2->cma_pages) {
+					GSP_ERR("invalid cma buffer\n");
+					ret = -EINVAL;
+					goto exit;
+				}
+				phy_addr = (u32)page_to_phys(buffer2->cma_pages);
 			} else {
 				GSP_DEBUG("layer[%d] use carveout heap buffer", gsp_layer_to_type(layer));
 				buffer = (struct carveout_heap_buffer *)dmabuf->priv;
-				phy_addr = sg_phys(buffer->sg_table->sgl);
+				if (!buffer || !buffer->sg_table || !buffer->sg_table->sgl) {
+					GSP_ERR("invalid carveout buffer\n");
+					ret = -EINVAL;
+					goto exit;
+				}
+				phy_addr = (u32)sg_phys(buffer->sg_table->sgl);
 			}
 
 			if (!phy_addr)

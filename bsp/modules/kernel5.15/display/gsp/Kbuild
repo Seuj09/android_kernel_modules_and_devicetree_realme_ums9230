@@ -78,7 +78,6 @@ include $(INCLUDE_SUBDIR)
 #
 ccflags-y := \
 	-I$(srctree)/include/linux \
-	-I$(srctree)/drivers/staging/android \
 	-I$(src)
 
 subdir-ccflags-y += -I$(srctree)/drivers/devfreq/apsys/

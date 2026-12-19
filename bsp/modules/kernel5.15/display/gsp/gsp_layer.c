@@ -6,7 +6,6 @@
 #include <linux/dma-direction.h>
 #include <linux/dma-buf.h>
 #include <linux/sprd_iommu.h>
-#include <linux/ion.h>
 #include <drm/gsp_cfg.h>
 #include "gsp_debug.h"
 #include "gsp_layer.h"
