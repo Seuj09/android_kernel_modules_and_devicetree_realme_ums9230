@@ -216,7 +216,6 @@ endif
 
 ccflags-y += \
     -I$(srctree)/include/linux \
-    -I$(srctree)/drivers/staging/android \
     -I$(src) \
     -I$(src)/$(platform_dir)/$(MALI_PLATFORM_DIR) \
     -I$(src)/../../../base \
@@ -266,7 +265,6 @@ mali_kbase-y := \
     mali_kbase_dvfs_debugfs.o \
     mali_power_gpu_frequency_trace.o \
     mali_kbase_trace_gpu_mem.o \
-    mali_power_gpu_work_period_trace.o \
     mali_kbase_pbha.o
 
 mali_kbase-$(CONFIG_MALI_DUMP_KATOM) += mali_kbase_dump_katom.o
