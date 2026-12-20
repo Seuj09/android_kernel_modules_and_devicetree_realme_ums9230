@@ -20,6 +20,9 @@
 #define SPRD_GROUP			(0)
 #define SPRD_PAIRWISE			(1)
 /* WPA version */
+#ifndef NL80211_WAPI_VERSION_1
+#define NL80211_WAPI_VERSION_1		(1 << 3)
+#endif
 #define SPRD_WPA_VERSION_NONE		(0)
 #define SPRD_WPA_VERSION_1		(BIT(0))
 #define SPRD_WPA_VERSION_2		(BIT(1))
