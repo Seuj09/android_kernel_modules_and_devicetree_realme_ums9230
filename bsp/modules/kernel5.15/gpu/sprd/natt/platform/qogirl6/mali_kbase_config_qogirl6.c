@@ -1163,7 +1163,7 @@ void gpu_polling_power_on(struct kbase_device *kbdev)
 				}
 			}
 			if(poll>=5){//success
-				printk(KERN_INFO "SPRDDEBUG gpu shader core power on polling SUCCESS !!");
+				pr_debug("SPRDDEBUG gpu shader core power on polling SUCCESS !!\n");
 				break;
 			}
 		}

@@ -707,7 +707,8 @@ void gsp_kcfg_iommu_unmap(struct gsp_kcfg *kcfg)
 		if (IS_ERR_OR_NULL(dmabuf))
 			continue;
 
-		if ((strcmp(dmabuf->exp_name, "system") &&
+		if (dmabuf->exp_name &&
+		    (strcmp(dmabuf->exp_name, "system") &&
 		     strcmp(dmabuf->exp_name, "system-uncached"))) {
 			GSP_DEBUG("layer[%d] no need to iommu unmap\n",
 				gsp_layer_to_type(layer));

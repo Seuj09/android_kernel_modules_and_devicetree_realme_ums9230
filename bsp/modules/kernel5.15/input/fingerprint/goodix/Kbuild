@@ -1,0 +1,2 @@
+KO_MODULE_NAME := goodix_fp
+obj-m := $(KO_MODULE_NAME).o
