@@ -3150,10 +3150,14 @@ static int get_bootargs(char *current_mode, char *boot_param)
 
 	s = strstr(cmd_line, boot_param);
 
-	if(s){
-		s += (sizeof(boot_param) + 1);
-		while(*s != ' ')
+	if (s) {
+		size_t n = 0;
+
+		s += strlen(boot_param) + 1;
+		while (*s != ' ' && *s != '\0' && n < 99) {
 			*current_mode++ = *s++;
+			n++;
+		}
 		*current_mode = '\0';
 	} else {
 		printk(KERN_ERR "Read bootargs %s fail\n",boot_param);

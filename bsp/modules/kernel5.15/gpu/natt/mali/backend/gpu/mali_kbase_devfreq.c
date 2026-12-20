@@ -796,9 +796,10 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 #endif //CONFIG_UNISOC_GPU_COOLING_DEVICE
 
 	kbdev->gpu_tz = thermal_zone_get_zone_by_name("gpu-thmzone");
-	if (!kbdev->gpu_tz) {
+	if (IS_ERR_OR_NULL(kbdev->gpu_tz)) {
 		dev_err(kbdev->dev,
 			"Failed to get gpu thermal zone\n");
+		kbdev->gpu_tz = NULL;
 		//goto cooling_reg_failed;
 	}
 	return 0;
