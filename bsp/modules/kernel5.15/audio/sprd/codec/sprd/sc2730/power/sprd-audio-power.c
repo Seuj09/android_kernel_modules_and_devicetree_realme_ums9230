@@ -23,6 +23,7 @@
 #include <linux/regulator/machine.h>
 #include <linux/regulator/of_regulator.h>
 #include <linux/slab.h>
+#include <linux/version.h>
 
 #include "sprd-audio.h"
 #include "sprd-audio-power.h"
@@ -679,7 +680,11 @@ static int sprd_audio_power_probe(struct platform_device *pdev)
 	config.driver_data = info;
 	config.of_node = pdev->dev.of_node;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+	rdev = regulator_register(&pdev->dev, &info->desc, &config);
+#else
 	rdev = regulator_register(&info->desc, &config);
+#endif
 	if (IS_ERR(rdev)) {
 		dev_err(&pdev->dev, "ERR:Can't Register %s, %ld\n",
 			info->desc.name, PTR_ERR(rdev));
