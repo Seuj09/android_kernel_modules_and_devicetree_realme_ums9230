@@ -17,7 +17,14 @@ KO_MODULE_SRC  :=
 
 ADAPT_DIR := $(BSP_BOARD_CAMERA_MODULE_ISP_ADAPT_VERSION)
 
+ifeq ($(strip $(ADAPT_DIR)),qogirl6)
+KO_MODULE_SRC += \
+	$(KO_MODULE_PATH)/kernel/sprd_camsys_pw_domain_drv.c \
+	$(KO_MODULE_PATH)/kernel/sprd_camsys_pw_domain_qogirl6.c
+ccflags-y += -DPROJ_QOGIRL6
+else
 KO_MODULE_SRC += $(wildcard $(KO_MODULE_PATH)/kernel/*.c)
+endif
 
 #
 # Build Options

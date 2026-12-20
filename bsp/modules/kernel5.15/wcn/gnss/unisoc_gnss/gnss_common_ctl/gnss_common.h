@@ -100,7 +100,15 @@ struct wcn_match_data *get_wcn_match_config(void);
 #define UMP9652_DISABLE		0
 #define UMP9652_BASE_OFFSET		0xf8
 
+#if IS_ENABLED(CONFIG_SPRD_UMP96XX_TSENSOR)
 int gnss_tsen_control(struct regmap *regmap, unsigned int base, bool en);
+#else
+static inline int gnss_tsen_control(struct regmap *regmap, unsigned int base,
+				    bool en)
+{
+	return 0;
+}
+#endif
 
 /* begin: PMIC configuration for marlin3lite */
 /* sharkl5 sharkl6 */

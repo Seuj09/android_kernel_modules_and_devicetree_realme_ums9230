@@ -2051,14 +2051,12 @@ static int ucp1301_i2c_probe(struct i2c_client *client,
 	return ret;
 }
 
-static int ucp1301_i2c_remove(struct i2c_client *client)
+static void ucp1301_i2c_remove(struct i2c_client *client)
 {
 	struct ucp1301_t *ucp1301 = i2c_get_clientdata(client);
 
 	snd_soc_unregister_component(&client->dev);
 	sysfs_remove_group(&ucp1301->dev->kobj, &ucp1301_attribute_group);
-
-	return 0;
 }
 
 static const struct i2c_device_id ucp1301_i2c_id[] = {

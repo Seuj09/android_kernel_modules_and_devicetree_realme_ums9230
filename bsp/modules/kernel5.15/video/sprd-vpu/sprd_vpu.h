@@ -75,5 +75,26 @@ struct iommu_map_data {
 	uint8_t  need_cache_sync;
 };
 
+/* X6525_VPU_ABI_V2: 24-byte 5.4 legacy + 12-byte 32-bit compat IOVA ABI */
+struct iommu_map_data_v54 {
+	int fd;
+	uint64_t size;
+	uint64_t iova_addr;
+};
+#define VPU_GET_IOVA_V54   _IOWR(SPRD_VPU_IOCTL_MAGIC, 11, struct iommu_map_data_v54)
+#define VPU_FREE_IOVA_V54  _IOW(SPRD_VPU_IOCTL_MAGIC, 12, struct iommu_map_data_v54)
+
+#ifdef __KERNEL__
+#ifdef CONFIG_COMPAT
+struct compat_iommu_map_data {
+	compat_int_t fd;
+	compat_size_t size;
+	compat_ulong_t iova_addr;
+};
+#define COMPAT_VPU_GET_IOVA   _IOWR(SPRD_VPU_IOCTL_MAGIC, 11, struct compat_iommu_map_data)
+#define COMPAT_VPU_FREE_IOVA  _IOW(SPRD_VPU_IOCTL_MAGIC, 12, struct compat_iommu_map_data)
+#endif
+#endif
+
 
 #endif

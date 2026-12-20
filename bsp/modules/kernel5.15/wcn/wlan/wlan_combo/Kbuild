@@ -50,11 +50,7 @@ endif
 
 KO_MODULE_NAME := sprd_wlan_combo
 
-ifeq ($(strip $(BSP_KERNEL_VERSION)),kernel5.15)
 KO_MODULE_PATH := $(src)
-else
-KO_MODULE_PATH := $(srctree)/$(src)
-endif
 
 ccflags-y += -I$(KO_MODULE_PATH)
 ccflags-y += -I$(KO_MODULE_PATH)/../../include

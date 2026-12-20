@@ -16,11 +16,7 @@
 #
 KO_MODULE_NAME := unisoc_gnss_common_ctl_all
 
-ifeq ($(strip $(BSP_KERNEL_VERSION)),kernel5.15)
 KO_MODULE_PATH := $(src)
-else
-KO_MODULE_PATH := $(srctree)/$(src)
-endif
 
 #
 # Build Options

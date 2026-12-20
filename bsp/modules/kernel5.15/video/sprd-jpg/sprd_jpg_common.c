@@ -9,7 +9,6 @@
 #include <linux/dma-heap.h>
 #include <linux/platform_device.h>
 #include <linux/sprd_iommu.h>
-#include <linux/ion.h>
 #include <linux/uaccess.h>
 #include <linux/mutex.h>
 #include <linux/list.h>
@@ -240,7 +239,54 @@ long compat_jpg_ioctl(struct file *filp, unsigned int cmd,
 		       __func__);
 		return -EINVAL;
 	}
+	/* X6525_JPG_COMPAT_V2: 32-bit compat GET_IOVA/FREE_IOVA (12B <-> 24B) */
 	switch (cmd) {
+	case COMPAT_JPG_GET_IOVA: {
+		struct compat_jpg_iommu_map_data data32;
+		struct jpg_iommu_map_data mapdata;
+
+		if (!jpg_fp->hw_dev)
+			return -EINVAL;
+		if (jpg_fp->is_clock_enabled == 0) {
+			pr_err("%s: jpg clk is disabled\n", __func__);
+			return -EFAULT;
+		}
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
+		memset(&mapdata, 0, sizeof(mapdata));
+		mapdata.fd = data32.fd;
+		mapdata.size = data32.size;
+		mapdata.iova_addr = data32.iova_addr;
+		ret = jpg_get_iova(jpg_fp->hw_dev, &mapdata, NULL);
+		if (ret)
+			return ret;
+		data32.fd = mapdata.fd;
+		data32.size = (compat_size_t)mapdata.size;
+		data32.iova_addr = (compat_ulong_t)mapdata.iova_addr;
+		if (copy_to_user(compat_ptr(arg), &data32, sizeof(data32))) {
+			jpg_free_iova(jpg_fp->hw_dev, &mapdata);
+			return -EFAULT;
+		}
+		return 0;
+	}
+	case COMPAT_JPG_FREE_IOVA: {
+		struct compat_jpg_iommu_map_data data32;
+		struct jpg_iommu_map_data ummapdata;
+
+		if (!jpg_fp->hw_dev)
+			return -EINVAL;
+		if (jpg_fp->is_clock_enabled == 0) {
+			pr_err("%s: jpg clk is disabled\n", __func__);
+			return -EFAULT;
+		}
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
+		memset(&ummapdata, 0, sizeof(ummapdata));
+		ummapdata.fd = data32.fd;
+		ummapdata.size = data32.size;
+		ummapdata.iova_addr = data32.iova_addr;
+		return jpg_free_iova(jpg_fp->hw_dev, &ummapdata);
+	}
 	default:
 		return filp->f_op->unlocked_ioctl(filp, cmd, (unsigned long)
 						  compat_ptr(arg));
@@ -285,7 +331,7 @@ int jpg_get_iova(struct jpg_dev_t *hw_dev,
 		}
 
 		iommu_map_data.buf = dmabuf->priv;
-		iommu_map_data.iova_size = ((struct system_heap_buffer *)(dmabuf->priv))->len;
+		iommu_map_data.iova_size = dmabuf->size;
 		iommu_map_data.ch_type = SPRD_IOMMU_FM_CH_RW;
 		ret = sprd_iommu_map(hw_dev->jpg_dev, &iommu_map_data);
 		if (!ret) {
@@ -314,13 +360,19 @@ int jpg_get_iova(struct jpg_dev_t *hw_dev,
 			mapdata->size = iommu_map_data.iova_size;
 			pr_debug("jpg iommu map success iova addr=%llu size=%llu\n",
 				mapdata->iova_addr, mapdata->size);
-			ret =
-			    copy_to_user((void __user *)arg,
-					 (void *)mapdata,
-					 sizeof(struct jpg_iommu_map_data));
-			if (ret) {
-				pr_err("fatal error! copy_to_user failed, ret=%d\n", ret);
-				goto err_copy_to_user;
+			if (arg) {
+				ret =
+				    copy_to_user((void __user *)arg,
+						 (void *)mapdata,
+						 sizeof(struct jpg_iommu_map_data));
+				if (ret) {
+					pr_err("fatal error! copy_to_user failed, ret=%d\n", ret);
+					iommu_ummap_data.iova_addr = iommu_map_data.iova_addr;
+					iommu_ummap_data.iova_size = iommu_map_data.iova_size;
+					iommu_ummap_data.ch_type = SPRD_IOMMU_FM_CH_RW;
+					iommu_ummap_data.buf = NULL;
+					goto err_copy_to_user;
+				}
 			}
 			pr_debug("suceess to add map_node(iova_addr=%llu, size=%llu)\n",
 				mapdata->iova_addr, mapdata->size);
@@ -329,7 +381,7 @@ int jpg_get_iova(struct jpg_dev_t *hw_dev,
 				ret, iommu_map_data.iova_size);
 			goto err_iommu_map;
 		}
-	} else {
+	} else if (arg) {
 		ret =
 		    copy_to_user((void __user *)arg,
 				 (void *)mapdata,

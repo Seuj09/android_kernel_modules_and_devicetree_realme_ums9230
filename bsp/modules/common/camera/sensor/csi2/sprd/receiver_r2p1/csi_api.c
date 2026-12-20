@@ -10,8 +10,7 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  */
-#include <dt-bindings/soc/sprd,sharkl5-regs.h>
-#include <dt-bindings/soc/sprd,sharkl5-mask.h>
+
 #include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/io.h>
@@ -30,6 +29,8 @@
 #include "csi_api.h"
 #include "csi_driver.h"
 #include "dphy_drv.h"
+
+#include "mm_ahb.h"
 
 #ifdef pr_fmt
 #undef pr_fmt
@@ -223,7 +224,7 @@ int csi_api_dt_node_init(struct device *dev, struct device_node *dn,
 		return -EINVAL;
 	}
 
-	reg_base = ioremap(res.start, resource_size(&res));
+	reg_base = ioremap_nocache(res.start, resource_size(&res));
 	if (IS_ERR_OR_NULL(reg_base)) {
 		pr_err("csi_dt_init:fail to get csi regbase\n");
 		return PTR_ERR(reg_base);
@@ -539,11 +540,6 @@ void csi_api_reg_trace(void)
 }
 EXPORT_SYMBOL(csi_api_reg_trace);
 
-void csi_api_off_ipg(void)
-{
-	pr_debug("close ipg mode\n");
-}
-EXPORT_SYMBOL(csi_api_off_ipg);
 
 int csi_api_switch(int sensor_id)
 {

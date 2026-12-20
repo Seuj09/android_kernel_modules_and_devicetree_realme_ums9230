@@ -286,6 +286,7 @@ struct sprd_headset {
 	bool lineout_status;
 	struct notifier_block typec_plug_nb;
 	struct extcon_dev *edev;
+	struct extcon_dev *jack_edev;
 	unsigned int codec_intc;
 	unsigned long time_after_4pole_report;
 };

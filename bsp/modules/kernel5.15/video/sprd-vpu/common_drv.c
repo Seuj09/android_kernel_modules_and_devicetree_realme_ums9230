@@ -26,7 +26,6 @@
 #include <linux/semaphore.h>
 #include <linux/slab.h>
 #include <linux/sprd_iommu.h>
-#include <linux/sprd_ion.h>
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/wait.h>
@@ -406,8 +405,63 @@ long compat_vpu_ioctl(struct file *filp, unsigned int cmd,
 	if (!filp->f_op->unlocked_ioctl)
 		return -ENOTTY;
 
-	return filp->f_op->unlocked_ioctl(filp, cmd, (unsigned long)
+	/* X6525_VPU_ABI_V2: 12-byte 32-bit compat GET_IOVA / FREE_IOVA */
+	switch (cmd) {
+	case COMPAT_VPU_GET_IOVA: {
+		struct vpu_fp *vpu_fp = filp->private_data;
+		struct vpu_platform_data *data;
+		struct compat_iommu_map_data data32;
+		struct iommu_map_data mapdata;
+		int ret;
+
+		if (!vpu_fp || !vpu_fp->dev_data)
+			return -EINVAL;
+		data = vpu_fp->dev_data;
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
+		if (data32.fd < 0)
+			return -EINVAL;
+		memset(&mapdata, 0, sizeof(mapdata));
+		mapdata.fd = data32.fd;
+		mapdata.size = data32.size;
+		mapdata.iova_addr = data32.iova_addr;
+		mapdata.need_cache_sync = 1;
+		ret = get_iova((void *)vpu_fp, data, &mapdata, NULL);
+		if (ret)
+			return ret;
+		data32.fd = mapdata.fd;
+		data32.size = (compat_size_t)mapdata.size;
+		data32.iova_addr = (compat_ulong_t)mapdata.iova_addr;
+		if (copy_to_user(compat_ptr(arg), &data32, sizeof(data32))) {
+			free_iova((void *)vpu_fp, data, &mapdata);
+			return -EFAULT;
+		}
+		return 0;
+	}
+	case COMPAT_VPU_FREE_IOVA: {
+		struct vpu_fp *vpu_fp = filp->private_data;
+		struct vpu_platform_data *data;
+		struct compat_iommu_map_data data32;
+		struct iommu_map_data ummapdata;
+
+		if (!vpu_fp || !vpu_fp->dev_data)
+			return -EINVAL;
+		data = vpu_fp->dev_data;
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
+		if (data32.fd < 0)
+			return -EINVAL;
+		memset(&ummapdata, 0, sizeof(ummapdata));
+		ummapdata.fd = data32.fd;
+		ummapdata.size = data32.size;
+		ummapdata.iova_addr = data32.iova_addr;
+		ummapdata.need_cache_sync = 1;
+		return free_iova((void *)vpu_fp, data, &ummapdata);
+	}
+	default:
+		return filp->f_op->unlocked_ioctl(filp, cmd, (unsigned long)
 						  compat_ptr(arg));
+	}
 }
 #endif
 
@@ -501,7 +555,7 @@ int vsp_get_dmabuf(int fd, struct dma_buf **dmabuf, void **buf, size_t *size)
 		return PTR_ERR(buffer);
 
 	*buf = (void *)buffer;
-	*size = buffer->len;
+	*size = (*dmabuf)->size;
 
 	return 0;
 }
@@ -530,6 +584,9 @@ int get_iova(void *inst_ptr, struct vpu_platform_data *data,
 		goto err_get_dmabuf;
 	}
 
+	/* X6525: always sync VPU dmabuf (stock 5.4 OMX leaves need_cache_sync=0) */
+	(void)arg;
+	mapdata->need_cache_sync = 1;
 	if (mapdata->need_cache_sync) {
 		attachment = dma_buf_attach(dmabuf, data->dev);
 		if (IS_ERR_OR_NULL(attachment)) {
@@ -579,12 +636,6 @@ int get_iova(void *inst_ptr, struct vpu_platform_data *data,
 		mapdata->size = iommu_map_data.iova_size;
 		dev_dbg(dev, "vpu iommu map success iova addr 0x%llx size 0x%llx\n",
 			mapdata->iova_addr, mapdata->size);
-		ret = copy_to_user((void __user *)arg, (void *)mapdata,
-					sizeof(struct iommu_map_data));
-		if (ret) {
-			dev_err(dev, "fatal error! copy_to_user failed, ret=%d\n", ret);
-			goto err_copy_to_user;
-		}
 	} else {
 		dev_err(dev, "vpu iommu map failed, ret=%d, map_size=%zu\n",
 			ret, iommu_map_data.iova_size);
@@ -593,11 +644,6 @@ int get_iova(void *inst_ptr, struct vpu_platform_data *data,
 	ops->clock_disable(data);
 	return ret;
 
-err_copy_to_user:
-		mutex_lock(&data->map_lock);
-		list_del(&entry->list);
-		kfree(entry);
-		mutex_unlock(&data->map_lock);
 err_kzalloc:
 		ret = sprd_iommu_unmap(data->dev, &iommu_ummap_data);
 		if (ret) {
@@ -665,7 +711,7 @@ int free_iova(void *inst_ptr, struct vpu_platform_data *data,
 	pr_debug("sprd_iommu_unmap success: iova_addr=%#llx size=%llu\n",
 		ummapdata->iova_addr, ummapdata->size);
 
-	if (ummapdata->need_cache_sync) {
+	if (entry->need_cache_sync && entry->attachment && entry->table) {
 		dma_buf_unmap_attachment(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
 		dma_buf_detach(entry->dmabuf, entry->attachment);
 	} else

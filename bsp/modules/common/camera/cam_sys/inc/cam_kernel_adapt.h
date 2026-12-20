@@ -18,10 +18,12 @@
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
 #include <linux/pm_runtime.h>
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0))
 #include <linux/sprd_ion.h>
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#else
 #include <linux/dma-heap.h>
-#include <uapi/linux/sprd_dmabuf.h>
+#include <linux/fcntl.h>
+#include <linux/sprd_dmabuf.h>
 #endif
 #else
 #include <video/sprd_mmsys_pw_domain.h>

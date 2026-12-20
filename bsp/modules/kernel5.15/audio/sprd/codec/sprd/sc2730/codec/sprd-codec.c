@@ -707,7 +707,8 @@ static int sprd_codec_spk_pga_put(struct snd_kcontrol *kcontrol,
 	struct sprd_codec_priv *sprd_codec = snd_soc_component_get_drvdata(codec);
 
 	sprd_codec->spk_dg = ucontrol->value.integer.value[0];
-	if (sprd_codec->psg_state > PSG_STATE_BOOST_LARGE_GAIN)
+	if (sprd_codec->psg_state > PSG_STATE_BOOST_LARGE_GAIN &&
+	    sprd_codec->spk_fall_dg > 0)
 		ucontrol->value.integer.value[0] = sprd_codec->spk_fall_dg;
 	sprd_pga_put(kcontrol, ucontrol);
 	return 0;
@@ -942,8 +943,8 @@ static void sprd_codec_pa_boost(struct snd_soc_component *codec, int pa_d_en)
 		snd_soc_component_update_bits(codec, SOC_REG(ANA_PMU4), mask, value);
 
 		mask = PABST_V(0xffff) | PABST_VADJ_TRIG;
-		 /* defaut is 0x5A->6v, 0x49 ->5.5v */
-		value = PABST_V(0x49) | PABST_VADJ_TRIG;
+		 /* X6525_AUDIO_MAX_VOL: restore 6.0 V stock default (0x5A vs 0x49 5.5 V) */
+		value = PABST_V(0x5A) | PABST_VADJ_TRIG;
 		snd_soc_component_update_bits(codec, SOC_REG(ANA_PMU6), mask, value);
 		mask = PABST_EN;
 		if ((sprd_codec->codec_product_info & 0x60) == 0x20)
@@ -984,14 +985,19 @@ static inline void sprd_codec_pa_d_en(struct snd_soc_component *codec, int on,
 	val = on ? mask : 0;
 	if (force)
 		snd_soc_component_update_bits(codec, SOC_REG(ANA_CDC14), mask, val);
-	if (on)
+	if (on) {
+		snd_soc_component_update_bits(codec, SOC_REG(ANA_DCL2), FGU_DIG_EN,
+					      FGU_DIG_EN);
+		usleep_range(500, 1000);
 		sprd_codec_psg_state_init(codec);
-	else
+		sprd_codec_intc_enable(on, FGU_LOW_LIMIT_INT_EN |
+				       FGU_HIGH_LIMIT_INT_EN);
+	} else {
+		sprd_codec_intc_enable(on, FGU_LOW_LIMIT_INT_EN |
+				       FGU_HIGH_LIMIT_INT_EN);
 		sprd_codec_psg_state_exit(codec);
-	sprd_codec_intc_enable(on, FGU_LOW_LIMIT_INT_EN |
-			       FGU_HIGH_LIMIT_INT_EN);
-	snd_soc_component_update_bits(codec, SOC_REG(ANA_DCL2), FGU_DIG_EN,
-			    on ? FGU_DIG_EN : 0);
+		snd_soc_component_update_bits(codec, SOC_REG(ANA_DCL2), FGU_DIG_EN, 0);
+	}
 }
 
 static inline void sprd_codec_pa_emi_rate(struct snd_soc_component *codec, int rate)
@@ -1748,7 +1754,7 @@ static void sprd_codec_psg_state_init(struct snd_soc_component *codec)
 	u32 state, vbatt = sprd_codec_get_fgu_vbatt(codec);
 
 	sprd_codec_set_fgu_v_unit(codec);
-	if (vbatt > fgu->vh)
+	if (vbatt == 0 || vbatt > fgu->vh)
 		state = PSG_STATE_BOOST_LARGE_GAIN;
 	else if (vbatt > fgu->vl && vbatt <= fgu->vh)
 		state = PSG_STATE_BOOST_SMALL_GAIN;

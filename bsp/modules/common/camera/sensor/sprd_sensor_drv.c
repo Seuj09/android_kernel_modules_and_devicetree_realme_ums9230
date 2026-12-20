@@ -44,8 +44,6 @@
 #define pr_fmt(fmt) "SENSOR_DRV: %d: %s L %d: " fmt, \
 	current->pid, __func__, __LINE__
 
-static struct sprd_sensor_dev_info_tag *s_sensor_dev_data[SPRD_SENSOR_ID_MAX];
-
 static const char *const sprd_sensor_supply_names[] = {
 	"vddio",
 	"vddcama",
@@ -436,7 +434,7 @@ exit:
 	return ret;
 }
 
-static int sprd_sensor_remove(struct i2c_client *client)
+static void sprd_sensor_remove(struct i2c_client *client)
 {
 	struct sprd_sensor_dev_info_tag *pdata = NULL;
 	int sensor_id = 0;
@@ -452,8 +450,6 @@ static int sprd_sensor_remove(struct i2c_client *client)
 	pdata = NULL;
 	client->dev.platform_data = NULL;
 	s_sensor_dev_data[sensor_id] = NULL;
-
-	return 0;
 }
 
 static const struct of_device_id sprd_sensor_main_of_match_table[] = {
@@ -1006,8 +1002,8 @@ int sprd_sensor_read_reg(int sensor_id, struct sensor_reg_bits_tag *pReg)
 		msg_r[1].len = r_cmd_num;
 		cnt = i2c_transfer(p_dev->i2c_info->adapter, msg_r, 2);
 		if (cnt != SPRD_SENSOR_I2C_READ_SUCCESS_CNT) {
-			pr_err("%s fail, ret %d, addr 0x%x, reg_addr 0x%x\n",
-			__func__, ret, p_dev->i2c_info->addr, reg_addr);
+			pr_err("%s fail, errno %d, addr 0x%x, reg_addr 0x%x\n",
+			__func__, cnt, p_dev->i2c_info->addr, reg_addr);
 			usleep_range(1000, 1500);
 		} else {
 			pReg->reg_value =
@@ -1256,9 +1252,9 @@ int sprd_sensor_burst_write_reg16_val8(struct sensor_reg_tag *p_reg_table,
 		if(SPRD_SENSOR_WRITE_DELAY == p_reg_table[written_num].reg_addr) {
 			delay_time = p_reg_table[written_num].reg_value;
 			if (delay_time >= 20)
-			    SLEEP_MS(delay_time);
-		    else
-			    mdelay(delay_time);
+				SLEEP_MS(delay_time);
+			else
+				mdelay(delay_time);
 			written_num++;
 			continue;
 		}
@@ -1274,11 +1270,13 @@ int sprd_sensor_burst_write_reg16_val8(struct sensor_reg_tag *p_reg_table,
 
 		while ((written_num < init_table_size) &&
 			(p_reg_table[written_num].reg_addr ==
-			p_reg_table[written_num - 1].reg_addr + 1) &&
-			(SPRD_SENSOR_WRITE_DELAY != p_reg_table[written_num].reg_addr)) {
+			p_reg_table[written_num - 1].reg_addr + 1)) {
 			p_reg_val_tmp[wr_num_once++] =
 				(uint8_t) (p_reg_table[written_num].reg_value & 0xff);
 			written_num++;
+			if(SPRD_SENSOR_WRITE_DELAY == p_reg_table[written_num].reg_addr) {
+				break;
+			}
 		}
 
 		for(i = 0; i < SPRD_SENSOR_I2C_OP_TRY_NUM; i++) {
@@ -1341,15 +1339,16 @@ int sprd_sensor_burst_write_reg16_val16(struct sensor_reg_tag *p_reg_table,
 	p_reg_val_tmp = (uint8_t *) (p_mem.buf_ptr);
 
 	while (written_num < init_table_size) {
-		if(SPRD_SENSOR_WRITE_DELAY == p_reg_table[written_num].reg_addr) {
-			delay_time = p_reg_table[written_num].reg_value;
-			if (delay_time >= 20)
-			    SLEEP_MS(delay_time);
-		    else
-			    mdelay(delay_time);
-			written_num++;
-			continue;
-		}
+
+	if(SPRD_SENSOR_WRITE_DELAY == p_reg_table[written_num].reg_addr) {
+		delay_time = p_reg_table[written_num].reg_value;
+		if (delay_time >= 20)
+			SLEEP_MS(delay_time);
+		else
+			mdelay(delay_time);
+		written_num++;
+		continue;
+	}
 
 		wr_num_once = 0;
 		p_reg_val_tmp[wr_num_once++] =
@@ -1364,13 +1363,15 @@ int sprd_sensor_burst_write_reg16_val16(struct sensor_reg_tag *p_reg_table,
 
 		while ((written_num < init_table_size) &&
 			(p_reg_table[written_num].reg_addr ==
-			p_reg_table[written_num - 1].reg_addr + 2) &&
-			(SPRD_SENSOR_WRITE_DELAY != p_reg_table[written_num].reg_addr)) {
+			p_reg_table[written_num - 1].reg_addr + 2)) {
 			p_reg_val_tmp[wr_num_once++] =
 				(uint8_t) ((p_reg_table[written_num].reg_value >> 8) & 0xff);
 			p_reg_val_tmp[wr_num_once++] =
 				(uint8_t) (p_reg_table[written_num].reg_value & 0xff);
 			written_num++;
+			if(SPRD_SENSOR_WRITE_DELAY == p_reg_table[written_num].reg_addr){
+				break;
+			}
 		}
 
 		for(i = 0; i < SPRD_SENSOR_I2C_OP_TRY_NUM; i++) {
@@ -1379,7 +1380,7 @@ int sprd_sensor_burst_write_reg16_val16(struct sensor_reg_tag *p_reg_table,
 				msg_w.flags = 0 | I2C_1M_FLAG_CAM;
 			else
 				msg_w.flags = 0 | I2C_400K_FLAG_CAM;
-			msg_w.buf = p_reg_val_tmp;
+            msg_w.buf = p_reg_val_tmp;
 			msg_w.len = wr_num_once;
 			cnt = i2c_transfer(p_dev->i2c_info->adapter, &msg_w, 1);
 			if (cnt != SPRD_SENSOR_I2C_WRITE_SUCCESS_CNT) {
@@ -1429,7 +1430,7 @@ int sprd_sensor_write_regtab(struct sensor_reg_tab_tag *p_reg_table,
 	}
 	pBuff = (char *)p_mem.buf_ptr;
 
-	ret = copy_from_user(pBuff, (void __user *)p_reg_table->sensor_reg_tab_ptr, size);
+	ret = copy_from_user(pBuff, p_reg_table->sensor_reg_tab_ptr, size);
 	if (ret) {
 		pr_err("sensor w err:copy user fail, size %d\n", size);
 		goto exit;
@@ -1537,7 +1538,7 @@ int sprd_sensor_k_write_regtab(struct sensor_reg_tab_tag *p_reg_table,
 	}
 	pBuff = (char *)p_mem.buf_ptr;
 
-	memcpy(pBuff, (void __user *)p_reg_table->sensor_reg_tab_ptr, size);
+	memcpy(pBuff, p_reg_table->sensor_reg_tab_ptr, size);
 
 	sensor_reg_ptr = (struct sensor_reg_tag *)pBuff;
 
@@ -1619,7 +1620,7 @@ exit:
 }
 
 int sprd_sensor_write_i2c(struct sensor_i2c_tag *i2c_tab,
-				int sensor_id, bool is_user_data)
+				int sensor_id)
 {
 	uint8_t cmd[64] = { 0 };
 	struct i2c_msg msg_w;
@@ -1640,14 +1641,11 @@ int sprd_sensor_write_i2c(struct sensor_i2c_tag *i2c_tab,
 		return -EINVAL;
 	}
 
-	if (is_user_data){
-	    ret = copy_from_user(cmd,(void __user *) i2c_tab->i2c_data, cnt);
-	    if (ret) {
-	        pr_err("sensor W I2C ERR: copy user fail, size %d\n", cnt);
-	        goto exit;
-	    }
-	} else {
-	    memcpy(cmd, (void __user *)i2c_tab->i2c_data, cnt);
+	ret = copy_from_user(cmd, i2c_tab->i2c_data, cnt);
+
+	if (ret) {
+		pr_err("sensor W I2C ERR: copy user fail, size %d\n", cnt);
+		goto exit;
 	}
 
 	msg_w.addr = i2c_tab->slave_addr;
@@ -1698,41 +1696,48 @@ int sprd_sensor_write_muti_i2c(struct sensor_muti_aec_i2c_tag *muti_aec_i2c)
 	ktime_t id1_end = 0;
 	ktime_t id2_end = 0;
 
-	ret = copy_from_user(sensor_id, (void __user *)muti_aec_i2c->sensor_id, sizeof(sensor_id));
+	ret = copy_from_user(sensor_id,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->sensor_id,
+			sizeof(sensor_id));
 	if (ret) {
 		pr_err("fail to read sensor id\n");
 		goto exit;
 	}
 
-	ret = copy_from_user(i2c_slave_addr, (void __user *)muti_aec_i2c->i2c_slave_addr,
+	ret = copy_from_user(i2c_slave_addr,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->i2c_slave_addr,
 			sizeof(i2c_slave_addr));
 	if (ret) {
 		pr_err("fail to read slave addr\n");
 		goto exit;
 	}
 
-	ret = copy_from_user(addr_bits_type, (void __user *)muti_aec_i2c->addr_bits_type,
+	ret = copy_from_user(addr_bits_type,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->addr_bits_type,
 			sizeof(addr_bits_type));
 	if (ret) {
 		pr_err("fail to read addr bits\n");
 		goto exit;
 	}
 
-	ret = copy_from_user(data_bits_type, (void __user *)muti_aec_i2c->data_bits_type,
+	ret = copy_from_user(data_bits_type,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->data_bits_type,
 			sizeof(data_bits_type));
 	if (ret) {
 		pr_err("fail to read data bits\n");
 		goto exit;
 	}
 
-	ret = copy_from_user(msettings, (void __user *)muti_aec_i2c->master_i2c_tab,
+	ret = copy_from_user(msettings,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->master_i2c_tab,
 			muti_aec_i2c->msize * sizeof(struct sensor_reg_tag));
 	if (ret) {
 		pr_err("fail to read msetting\n");
 		goto exit;
 	}
 
-	ret = copy_from_user(ssettings, (void __user *)muti_aec_i2c->slave_i2c_tab,
+	ret = copy_from_user(ssettings,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->slave_i2c_tab,
 			muti_aec_i2c->ssize * sizeof(struct sensor_reg_tag));
 	if (ret) {
 		pr_err("fail to read ssetting\n");
@@ -1741,7 +1746,8 @@ int sprd_sensor_write_muti_i2c(struct sensor_muti_aec_i2c_tag *muti_aec_i2c)
 
 	// TODO may cause kernel crash
 
-	ret = copy_from_user(ssettings_2, (void __user *)muti_aec_i2c->slave_i2c_tab_2,
+	ret = copy_from_user(ssettings_2,
+			(uint16_t __user *)(unsigned long) muti_aec_i2c->slave_i2c_tab_2,
 			muti_aec_i2c->ssize_2 * sizeof(struct sensor_reg_tag));
 	if (ret) {
 		pr_err("fail to read ssetting\n");
@@ -1969,7 +1975,7 @@ int sprd_sensor_read_i2c(struct sensor_i2c_tag *i2c_tab,
 		pr_err("%s, error\n", __func__);
 		return -EINVAL;
 	}
-	ret = copy_from_user(cmd, (void __user *)i2c_tab->i2c_data, cnt);
+	ret = copy_from_user(cmd, i2c_tab->i2c_data, cnt);
 	if (ret) {
 		pr_err("sensor W I2C ERR: copy user fail, size %d\n", cnt);
 		goto exit;
@@ -2016,7 +2022,7 @@ int sprd_sensor_read_i2c(struct sensor_i2c_tag *i2c_tab,
 				ret, i2c_client->addr);
 			SLEEP_MS(20);
 		} else {
-			ret = copy_to_user((void __user *)i2c_tab->i2c_data,
+			ret = copy_to_user(i2c_tab->i2c_data,
 					p_buf_r, read_num);
 			if (ret) {
 				pr_err

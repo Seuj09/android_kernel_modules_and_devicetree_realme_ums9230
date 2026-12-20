@@ -25,7 +25,6 @@
 #include <linux/semaphore.h>
 #include <linux/slab.h>
 #include <linux/sprd_iommu.h>
-#include <linux/sprd_ion.h>
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/wait.h>

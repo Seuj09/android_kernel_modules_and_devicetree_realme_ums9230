@@ -25,7 +25,6 @@
 #include <linux/semaphore.h>
 #include <linux/slab.h>
 #include <linux/sprd_iommu.h>
-#include <linux/sprd_ion.h>
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/wait.h>
@@ -132,6 +131,10 @@ static const struct of_device_id of_match_table_vpu[] = {
 	{.compatible = "sprd,vpu-dec-core0", .data = &dec_core0},
 	{},
 };
+
+/* X6525_VPU_ABI_V2: scene mode & codec_id state for Screen Recorder / OMX */
+static atomic_t vpu_scene_mode = ATOMIC_INIT(0);
+static atomic_t vpu_last_codec_id = ATOMIC_INIT(0);
 
 static long vpu_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
@@ -346,10 +349,40 @@ static long vpu_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 			dev_err(dev, "%s %d, mapdata.fd < 0, INVALID!\n", __func__, __LINE__);
 			return -EINVAL;
 		}
-
-		ret = get_iova((void *)vpu_fp, data, &mapdata, (void __user *)arg);
-
+		ret = get_iova((void *)vpu_fp, data, &mapdata, NULL);
+		if (!ret && copy_to_user((void __user *)arg, (void *)&mapdata,
+					 sizeof(struct iommu_map_data))) {
+			free_iova((void *)vpu_fp, data, &mapdata);
+			return -EFAULT;
+		}
 		break;
+
+	case VPU_GET_IOVA_V54: {
+		struct iommu_map_data_v54 map54;
+
+		if (copy_from_user(&map54, (const void __user *)arg, sizeof(map54))) {
+			dev_err(dev, "copy map54 failed\n");
+			return -EFAULT;
+		}
+		if (map54.fd < 0)
+			return -EINVAL;
+		memset(&mapdata, 0, sizeof(mapdata));
+		mapdata.fd = map54.fd;
+		mapdata.size = map54.size;
+		mapdata.iova_addr = map54.iova_addr;
+		mapdata.need_cache_sync = 1;
+		ret = get_iova((void *)vpu_fp, data, &mapdata, NULL);
+		if (!ret) {
+			map54.fd = mapdata.fd;
+			map54.size = mapdata.size;
+			map54.iova_addr = mapdata.iova_addr;
+			if (copy_to_user((void __user *)arg, &map54, sizeof(map54))) {
+				free_iova((void *)vpu_fp, data, &mapdata);
+				return -EFAULT;
+			}
+		}
+		break;
+	}
 
 	case VPU_FREE_IOVA:
 		ret =
@@ -364,13 +397,36 @@ static long vpu_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 			dev_err(dev, "%s %d, ummapdata.fd < 0, INVALID!\n", __func__, __LINE__);
 			return -EINVAL;
 		}
-
 		ret = free_iova((void *)vpu_fp, data, &ummapdata);
 		break;
 
-	case VPU_SET_CODEC_ID:
+	case VPU_FREE_IOVA_V54: {
+		struct iommu_map_data_v54 unmap54;
 
+		if (copy_from_user(&unmap54, (const void __user *)arg, sizeof(unmap54))) {
+			dev_err(dev, "copy unmap54 failed\n");
+			return -EFAULT;
+		}
+		if (unmap54.fd < 0)
+			return -EINVAL;
+		memset(&ummapdata, 0, sizeof(ummapdata));
+		ummapdata.fd = unmap54.fd;
+		ummapdata.size = unmap54.size;
+		ummapdata.iova_addr = unmap54.iova_addr;
+		ummapdata.need_cache_sync = 1;
+		ret = free_iova((void *)vpu_fp, data, &ummapdata);
 		break;
+	}
+
+	case VPU_SET_CODEC_ID: {
+		unsigned int tmp_codec_id = 0;
+
+		if (get_user(tmp_codec_id, (unsigned int __user *)arg))
+			return -EFAULT;
+		atomic_set(&vpu_last_codec_id, (int)tmp_codec_id);
+		dev_dbg(dev, "VPU_SET_CODEC_ID %u\n", tmp_codec_id);
+		break;
+	}
 
 	case VPU_GET_CODEC_COUNTER:
 
@@ -379,14 +435,24 @@ static long vpu_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		/*dev_dbg(dev, "total counter %d\n", data->instance_cnt);*/
 		break;
 
-	case VPU_SET_SCENE:
+	case VPU_SET_SCENE: {
+		int tmp_scene = 0;
 
+		if (get_user(tmp_scene, (int __user *)arg))
+			return -EFAULT;
+		atomic_set(&vpu_scene_mode, tmp_scene);
+		dev_dbg(dev, "VPU_SET_SCENE_MODE %d\n", tmp_scene);
 		break;
+	}
 
-	case VPU_GET_SCENE:
-		put_user(0, (int __user *)arg);
-		dev_dbg(dev, "VPU_GET_SCENE_MODE %d\n", ret);
+	case VPU_GET_SCENE: {
+		int tmp_scene = atomic_read(&vpu_scene_mode);
+
+		if (put_user(tmp_scene, (int __user *)arg))
+			return -EFAULT;
+		dev_dbg(dev, "VPU_GET_SCENE_MODE %d\n", tmp_scene);
 		break;
+	}
 
 	case VPU_SYNC_GSP:
 		break;
@@ -711,3 +777,4 @@ module_platform_driver(vpu_driver);
 MODULE_AUTHOR("UNISOC Codec driver team");
 MODULE_DESCRIPTION("UNISOC VPU Driver");
 MODULE_LICENSE("GPL");
+MODULE_IMPORT_NS(DMA_BUF);

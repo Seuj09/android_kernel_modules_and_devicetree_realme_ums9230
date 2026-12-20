@@ -169,13 +169,7 @@ typedef struct __sipa_param_fw {
 	SIPA_EXTRA_CFG extra_cfg[SIPA_CHANNEL_NUM];
 	uint32_t data_size;
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
-	struct_group{
-		uint8_t data[];
-	};
-#else
 	uint8_t data[];
-#endif
 
 } __packed SIPA_PARAM_FW;
 

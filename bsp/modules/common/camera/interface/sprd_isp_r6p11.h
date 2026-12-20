@@ -18,7 +18,6 @@
 #else
 #include <stdint.h>
 #endif
-#include <linux/version.h>
 
 #define BUF_ALIGN(w) ((((w) + 512 + 1024 - 1) >> 10) << 10)
 

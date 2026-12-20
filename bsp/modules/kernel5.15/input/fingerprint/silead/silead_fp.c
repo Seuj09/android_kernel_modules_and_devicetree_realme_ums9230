@@ -63,7 +63,6 @@
 #include <linux/version.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
-#include <linux/hardware_info.h>
 
 #include <net/sock.h>
 #include <linux/uaccess.h>
@@ -1024,7 +1023,6 @@ static int silfp_init(struct silfp_data *fp_dev)
 #endif /* CONFIG_HAS_EARLYSUSPEND */
 
     atomic_set(&fp_dev->spionoff_count,0);
-    get_hardware_info_data(HWID_FINGERPRINT, "gsl6193");
 
     return status;
 }
@@ -1053,6 +1051,14 @@ static int silfp_resource_deinit(struct silfp_data *fp_dev)
 #endif /* !BSP_SIL_PLAT_MTK */
 #endif
             silfp_pwdn(fp_dev, SIFP_PWDN_POWEROFF);
+            /* x6525: clean gpio_free on deinit so Goodix/Silead share GPIOs safely */
+            if (fp_dev->int_port >= 0) {
+                gpio_direction_input(fp_dev->int_port);
+                gpio_free(fp_dev->int_port);
+            }
+            if (fp_dev->rst_port >= 0) {
+                gpio_free(fp_dev->rst_port);
+            }
             fp_dev->irq_no_use = 0;
             fp_dev->int_port = -1;
             fp_dev->rst_port = -1;
@@ -1317,7 +1323,6 @@ silfp_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
                 retval = -EFAULT;
                 break;
             }
-            get_hardware_info_data(HWID_FINGERPRINT, vendor_name);
             retval = silfp_proc_create_node(fp_dev);
         }
 #endif /* PROC_NODE */

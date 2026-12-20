@@ -269,10 +269,10 @@ struct sprd_cpp_trim {
 };
 
 struct sprd_cpp_addr {
-	unsigned long long y;
-	unsigned long long u;
-	unsigned long long v;
-	int mfd[3];
+	unsigned int y;
+	unsigned int u;
+	unsigned int v;
+	unsigned int mfd[3];
 };
 
 struct sprd_cpp_rot_cfg_parm {
@@ -579,7 +579,7 @@ struct sprd_dcam_img_frm {
 	struct sprd_cpp_size                 size;
 	struct sprd_cpp_addr                addr_phy;
 	struct sprd_cpp_addr                addr_vir;
-	int                                fd;
+	unsigned int                                fd;
 	struct sprd_cpp_scale_endian_sel    data_end;
 	unsigned int                                format_pattern;
 	void                                             *reserved;

@@ -14,11 +14,7 @@
 #
 KO_MODULE_NAME := sprdbt_tty
 
-ifeq ($(strip $(BSP_KERNEL_VERSION)),kernel5.15)
 KO_MODULE_PATH := $(src)
-else
-KO_MODULE_PATH := $(srctree)/$(src)
-endif
 
 KO_MODULE_SRC  :=
 

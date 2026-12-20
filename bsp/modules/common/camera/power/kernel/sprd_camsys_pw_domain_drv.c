@@ -140,6 +140,7 @@ static int sprd_cam_pw_off(struct generic_pm_domain *domain)
 }
 
 static const struct of_device_id sprd_campw_match_table[] = {
+#ifndef PROJ_QOGIRL6
 	{ .compatible = "sprd,pike2-camsys-domain",
 	   .data = (void *)(&camsys_power_ops_pike2)},
 
@@ -151,10 +152,12 @@ static const struct of_device_id sprd_campw_match_table[] = {
 
 	{ .compatible = "sprd,sharkle-camsys-domain",
 	   .data = (void *)(&camsys_power_ops_le)},
+#endif
 
 	{ .compatible = "sprd,qogirl6-camsys-domain",
 	   .data = (void *)(&camsys_power_ops_qogirl6)},
 
+#ifndef PROJ_QOGIRL6
 	{ .compatible = "sprd,qogirn6pro-camsys-domain",
 	   .data = (void *)(&camsys_power_ops_qogirn6pro)},
 
@@ -163,6 +166,7 @@ static const struct of_device_id sprd_campw_match_table[] = {
 
 	{ .compatible = "sprd,qogirl6l-camsys-domain",
 	   .data = (void *)(&camsys_power_ops_qogirn6l)},
+#endif
 
 	{},
 };

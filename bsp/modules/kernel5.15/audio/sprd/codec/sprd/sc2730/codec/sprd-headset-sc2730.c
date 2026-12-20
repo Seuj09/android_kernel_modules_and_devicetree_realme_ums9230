@@ -28,6 +28,7 @@
 #include <linux/timer.h>
 #include <linux/types.h>
 #include <linux/extcon.h>
+#include <linux/extcon-provider.h>
 
 #include "sprd-asoc-common.h"
 #include "sprd-codec.h"
@@ -269,6 +270,12 @@ static int dapm_jack_switch_control(struct snd_soc_component *codec, bool on)
 	return snd_soc_dapm_put_volsw(kctrl, &ucontrol);
 }
 
+static const unsigned int sprd_hdst_extcon_cable[] = {
+	EXTCON_JACK_HEADPHONE,
+	EXTCON_JACK_MICROPHONE,
+	EXTCON_NONE,
+};
+
 static void sprd_headset_jack_report(struct sprd_headset *hdst,
 	struct snd_soc_jack *jack, int status, int mask)
 {
@@ -276,6 +283,17 @@ static void sprd_headset_jack_report(struct sprd_headset *hdst,
 		dapm_jack_switch_control(hdst->codec, !!status);
 
 	snd_soc_jack_report(jack, status, mask);
+
+	if (jack == &hdst->hdst_jack && hdst->jack_edev) {
+		bool has_mic = !!(status & SND_JACK_MICROPHONE);
+		bool has_hp = !!(status & SND_JACK_HEADPHONE);
+
+		extcon_set_state(hdst->jack_edev, EXTCON_JACK_MICROPHONE, has_mic);
+		extcon_set_state(hdst->jack_edev, EXTCON_JACK_HEADPHONE,
+				 has_hp && !has_mic);
+		extcon_sync(hdst->jack_edev,
+			    has_mic ? EXTCON_JACK_MICROPHONE : EXTCON_JACK_HEADPHONE);
+	}
 }
 
 static enum snd_jack_types sprd_jack_type_get(int index)
@@ -1135,12 +1153,13 @@ static enum sprd_headset_type
 sprd_detect_type_through_mdet(struct sprd_headset *hdst)
 {
 	enum sprd_headset_type headset_type;
+	unsigned long rc;
+	int ret;
+
 	hdst->mdet_tried = true;
 	headset_type = HEADSET_ELINE_NO_TOTAL;
 
-#if 0
-	unsigned long rc;
-	int ret;
+#if 1
 
 	pr_info("%s enter\n", __func__);
 	pr_debug(LG, FC, S0, T5, T6, T7, T8, T11, T32, T34);
@@ -2216,11 +2235,16 @@ static void sprd_headset_type_report(struct sprd_headset *hdst)
 		pr_info("type_report headphone plug in\n");
 		break;
 	case HEADSET_ELINE_NO_TOTAL:
-		hdst->headphone = HEADSET_ELINE_NO_TOTAL;
-		hdst->plug_state_last = 1;
-		hdst->report = 0;
-		sprd_headset_jack_report(hdst, &hdst->hdst_jack,
-			0, SPRD_HEADSET_JACK_MASK);
+		pr_info("sprd_headset: no mdet -> 3pole fallback (SND_JACK_HEADPHONE)\n");
+		hdst->headphone = HEADSET_NO_MIC;
+		hdst->hdst_type_status = SND_JACK_HEADPHONE;
+		if (hdst->report == 0) {
+			sprd_headset_jack_report(hdst, &hdst->hdst_jack,
+				hdst->hdst_type_status, SND_JACK_HEADPHONE);
+			hdst->hdst_hw_status = HW_INSERT_ALL_PLUG_IN;
+			hdst->plug_state_last = 1;
+		}
+		hdst->report = 1;
 		if (hdst->mdet_tried) {
 			/* disable bdet / enable mdet */
 			sprd_button_irq_threshold(0);
@@ -3051,13 +3075,13 @@ int sprd_headset_soc_probe(struct snd_soc_component *codec)
 		headset_reg_set_bits(ANA_HDT0, HEDET_JACK_TYPE);
 
 	ret = snd_soc_card_jack_new(card, "Headset Jack",
-		SPRD_HEADSET_JACK_MASK, &hdst->hdst_jack, NULL, 0);
+		SPRD_HEADSET_JACK_MASK, &hdst->hdst_jack);
 	if (ret) {
 		pr_err("Failed to create headset jack\n");
 		return ret;
 	}
 	ret = snd_soc_card_jack_new(card, "Headset Keyboard",
-		SPRD_BUTTON_JACK_MASK, &hdst->btn_jack, NULL, 0);
+		SPRD_BUTTON_JACK_MASK, &hdst->btn_jack);
 	if (ret) {
 		pr_err("Failed to create button jack\n");
 		return ret;
@@ -3166,6 +3190,20 @@ int sprd_headset_soc_probe(struct snd_soc_component *codec)
 	init_completion(&hdst->wait_ldetl);
 
 	sprd_headset_debug_sysfs_init();
+	hdst->jack_edev = devm_extcon_dev_allocate(dev, sprd_hdst_extcon_cable);
+	if (IS_ERR(hdst->jack_edev)) {
+		pr_warn("sprd_headset: extcon allocate failed (%ld)\n",
+			PTR_ERR(hdst->jack_edev));
+		hdst->jack_edev = NULL;
+	} else {
+		ret = devm_extcon_dev_register(dev, hdst->jack_edev);
+		if (ret) {
+			pr_warn("sprd_headset: extcon register failed (%d)\n", ret);
+			hdst->jack_edev = NULL;
+		} else {
+			pr_info("sprd_headset: registered extcon jack device\n");
+		}
+	}
 	if (pdata->impd_en)
 		sprd_cali_impd_value(hdst->pdev);
 	sprd_get_adc_cal_from_efuse(hdst->pdev);

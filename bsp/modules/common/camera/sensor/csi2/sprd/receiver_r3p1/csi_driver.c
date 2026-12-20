@@ -174,20 +174,20 @@ static int csi_ipg_status = 0x0;
 
 void csi_ipg_stream_off(void) {
 
-    if (0xff == csi_ipg_id) {
-               pr_info("no csi ipg mode\n");
-               return;
-    }
-    if (0 == csi_ipg_status) {
-               pr_info("csi ipg already off\n");
-               return;
-    }
-       pr_info("stream off csi ipg mode\n");
-       CSI_REG_MWR(csi_ipg_id, MODE_CFG, IPG_ENABLE_MASK, ~IPG_ENABLE);
-       csi_ipg_id = 0xff;
-       csi_ipg_status = 0;
+	if (0xff == csi_ipg_id) {
+		pr_info("no csi ipg mode\n");
+		return;
+	}
+	if (0 == csi_ipg_status) {
+		pr_info("csi ipg already off\n");
+		return;
+	}
+	pr_info("stream off csi ipg mode\n");
+	CSI_REG_MWR(csi_ipg_id, MODE_CFG, IPG_ENABLE_MASK, ~IPG_ENABLE);
+	csi_ipg_id = 0xff;
+	csi_ipg_status = 0;
 
-       return;
+	return;
 }
 
 void csi_ipg_mode_cfg(uint32_t idx, int enable)
@@ -260,12 +260,12 @@ void csi_ipg_mode_cfg(uint32_t idx, int enable)
 		CSI_REG_MWR(idx, IPG_OTHER_CFG0, IPG_H_BLANK_MASK, IPG_H_BLANK);
 
 		CSI_REG_MWR(idx, MODE_CFG, IPG_ENABLE_MASK, IPG_ENABLE);
-	        csi_ipg_id = idx;
-                csi_ipg_status = 1;
+		csi_ipg_id = idx;
+		csi_ipg_status = 1;
 	} else {
 		CSI_REG_MWR(idx, MODE_CFG, IPG_ENABLE_MASK, ~IPG_ENABLE);
-                csi_ipg_id = 0xff;
-                csi_ipg_status = 0;
+		csi_ipg_id = 0xff;
+		csi_ipg_status = 0;
 	}
 
 	pr_info("CSI IPG enable %d\n", enable);

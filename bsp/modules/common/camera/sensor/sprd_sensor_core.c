@@ -28,7 +28,6 @@
 #include <linux/sched.h>
 #include <linux/version.h>
 #include <linux/i2c.h>
- #include <../../../../kernel5.15/kernel5.15/include/linux/hardware_info.h>
 
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0))
 #include <video/sprd_mmsys_pw_domain.h>
@@ -56,8 +55,38 @@ extern int sprd_cam_pw_off(struct generic_pm_domain *domain);
 	current->pid, __func__, __LINE__
 
 static int csi_pattern = 0;
-struct mutex vga_sensor_mutex;
+static struct mutex vga_sensor_mutex;
 
+#ifdef CONFIG_COMPAT
+struct compat_sensor_reg_tab_tag {
+	compat_caddr_t sensor_reg_tab_ptr;
+	uint32_t reg_count;
+	uint32_t reg_bits;
+	uint32_t burst_mode;
+};
+
+struct compat_sensor_i2c_tag {
+	compat_caddr_t i2c_data;
+	uint16_t i2c_count;
+	uint16_t slave_addr;
+	uint16_t read_len;
+};
+
+struct compat_sensor_otp_data_info_tag {
+	uint32_t size;
+	compat_caddr_t data_ptr;
+};
+
+struct compat_sensor_otp_param_tag {
+	uint32_t type;
+	uint32_t start_addr;
+	uint32_t len;
+	compat_caddr_t buff;
+	struct compat_sensor_otp_data_info_tag golden;
+	struct compat_sensor_otp_data_info_tag awb;
+	struct compat_sensor_otp_data_info_tag lsc;
+};
+#endif
 static int sprd_sensor_mipi_if_open(struct sprd_sensor_file_tag *p_file,
 				    struct sensor_if_cfg_tag *if_cfg)
 {
@@ -114,9 +143,6 @@ static unsigned int sprd_sensor_get_voltage_value(unsigned int vdd_val)
 
 	switch (vdd_val) {
 
-	case SPRD_SENSOR_VDD_3800MV:
-		volt_value = SPRD_SENSOR_VDD_3800MV_VAL;
-		break;
 	case SPRD_SENSOR_VDD_3300MV:
 		volt_value = SPRD_SENSOR_VDD_3300MV_VAL;
 		break;
@@ -413,12 +439,21 @@ static int sprd_sensor_io_write_i2c_regs(struct sprd_sensor_file_tag *p_file,
 {
 	int ret = 0;
 	struct sensor_reg_tab_tag regTab;
-
+#ifdef CONFIG_COMPAT
+	struct compat_sensor_reg_tab_tag __user *uparam;
+	u32 sensor_reg_tab_ptr;
+	uparam = (struct compat_sensor_reg_tab_tag __user *)arg;
+	ret |= get_user(regTab.reg_count, &uparam->reg_count);
+	ret |= get_user(regTab.reg_bits, &uparam->reg_bits);
+	ret |= get_user(regTab.burst_mode, &uparam->burst_mode);
+	ret |= get_user(sensor_reg_tab_ptr, &uparam->sensor_reg_tab_ptr);
+	regTab.sensor_reg_tab_ptr = (struct sensor_reg_tag *)(unsigned long)sensor_reg_tab_ptr;
+#else
+	ret = copy_from_user(&regTab, (struct sensor_reg_tab_tag *)arg,//(void __user *)arg,//(struct sensor_reg_tab_tag *)arg,
+			     sizeof(regTab));
+#endif
 	if (csi_pattern)
 		return 0;
-
-	ret = copy_from_user(&regTab, (struct sensor_reg_tab_tag *)arg,
-			     sizeof(regTab));
 	if (ret == 0)
 		ret = sprd_sensor_write_regtab(&regTab, p_file->sensor_id);
 
@@ -486,14 +521,24 @@ static int sprd_sensor_io_grc_write_i2c(struct sprd_sensor_file_tag *p_file,
 {
 	int ret = 0;
 	struct sensor_i2c_tag i2c_tab;
-
+#ifdef CONFIG_COMPAT
+	struct compat_sensor_i2c_tag __user *uparam;
+	u32 i2c_data;
+	uparam = (struct compat_sensor_i2c_tag __user *)arg;
+	ret |= get_user(i2c_tab.i2c_count, &uparam->i2c_count);
+	ret |= get_user(i2c_tab.slave_addr, &uparam->slave_addr);
+	ret |= get_user(i2c_tab.read_len, &uparam->read_len);
+	ret |= get_user(i2c_data, &uparam->i2c_data);
+	i2c_tab.i2c_data = (uint8_t  *)(unsigned long)i2c_data;
+#else
+	ret = copy_from_user(&i2c_tab, (struct sensor_i2c_tag *)arg,
+			     sizeof(i2c_tab));
+#endif
 	if (csi_pattern)
 		return 0;
 
-	ret = copy_from_user(&i2c_tab, (struct sensor_i2c_tag *)arg,
-			     sizeof(i2c_tab));
 	if (ret == 0)
-		ret = sprd_sensor_write_i2c(&i2c_tab, p_file->sensor_id, 1);
+		ret = sprd_sensor_write_i2c(&i2c_tab, p_file->sensor_id);
 
 	return ret;
 }
@@ -503,12 +548,22 @@ static int sprd_sensor_io_grc_read_i2c(struct sprd_sensor_file_tag *p_file,
 {
 	int ret = 0;
 	struct sensor_i2c_tag i2c_tab;
-
+#ifdef CONFIG_COMPAT
+	struct compat_sensor_i2c_tag __user *uparam;
+	u32 i2c_data;
+	uparam = (struct compat_sensor_i2c_tag __user *)arg;
+	ret |= get_user(i2c_tab.i2c_count, &uparam->i2c_count);
+	ret |= get_user(i2c_tab.slave_addr, &uparam->slave_addr);
+	ret |= get_user(i2c_tab.read_len, &uparam->read_len);
+	ret |= get_user(i2c_data, &uparam->i2c_data);
+	i2c_tab.i2c_data = (uint8_t  *)(unsigned long)i2c_data;
+#else
+	ret = copy_from_user(&i2c_tab, (struct sensor_i2c_tag *)arg,
+			     sizeof(i2c_tab));
+#endif
 	if (csi_pattern)
 		return 0;
 
-	ret = copy_from_user(&i2c_tab, (struct sensor_i2c_tag *)arg,
-			     sizeof(i2c_tab));
 	if (ret == 0)
 		ret = sprd_sensor_read_i2c(&i2c_tab, p_file->sensor_id);
 
@@ -595,7 +650,7 @@ static long sprd_sensor_file_ioctl(struct file *file, unsigned int cmd,
 		ret = sprd_sensor_io_set_private_key(p_file, arg);
           	return ret;
 	}
-
+  
 	if(p_file->private_key != 1) {
 		pr_info("sensor match private key failed, permission deny!\n");
 		return ret;
@@ -704,14 +759,14 @@ static int sprd_sensor_file_open(struct inode *node, struct file *file)
 	if (!md) {
 		ret = -EFAULT;
 		pr_err("sensor misc device not found\n");
-		return ret;
+		goto exit;
 	}
 
 	p_mod = md->this_device->platform_data;
 	if (!p_mod) {
 		ret = -EFAULT;
 		pr_err("sensor: no module data\n");
-		return ret;
+		goto exit;
 	}
 
 	p_file = kzalloc(sizeof(*p_file), GFP_KERNEL);
@@ -787,7 +842,9 @@ static int sprd_sensor_file_release(struct inode *node, struct file *file)
 			     p_file->sensor_id);
 	if (p_file->mipi_state == SPRD_SENSOR_MIPI_STATE_ON_E) {
 		pr_info("sensor %d mipi close\n", p_file->sensor_id);
+		#ifndef MCLK_NEW_PROCESS1
 			ret = sprd_sensor_mipi_if_close(p_file);
+		#endif
 	}
 	for (i = 0; i < 3; i++) {
 		ret = sprd_sensor_set_voltage_by_gpio(p_file->sensor_id,
@@ -845,7 +902,8 @@ static struct miscdevice sensor_dev = {
 static char _sensor_type_info[255];
 static char _sensor_main_info[255];
 static char _sensor_sub_info[255];
-
+static char _sensor_main2_info[255];
+static char _sensor_main3_info[255];
 static ssize_t sprd_get_sensor_name_info(struct device *dev,
 					 struct device_attribute *attr,
 					 char *buf)
@@ -868,7 +926,6 @@ static ssize_t sprd_sensor_set_sensor_name_info(struct device *dev,
 		pr_err("out of the maxnum 255.\n");
 		return -EINVAL;
 	}
-
 	memcpy(_sensor_type_info, buf, strlen(buf));
 
 	buff_p = _sensor_type_info;
@@ -879,7 +936,6 @@ static ssize_t sprd_sensor_set_sensor_name_info(struct device *dev,
 		if( NULL != end_p )
 		{
 			memcpy(_sensor_main_info, temp_p+4, end_p-(temp_p+4));
-			get_hardware_info_data(HWID_MAIN_CAM,_sensor_main_info);
 		}
 	}
 
@@ -890,9 +946,29 @@ static ssize_t sprd_sensor_set_sensor_name_info(struct device *dev,
 		if( NULL != end_p )
 		{
 			memcpy(_sensor_sub_info, temp_p+4, end_p-(temp_p+4));
-			get_hardware_info_data(HWID_SUB_CAM,_sensor_sub_info);
 		}
 	}
+
+	temp_p =strstr(buff_p,"id2");
+	if( NULL != temp_p )
+	{
+		end_p =strstr(temp_p,"\x0a");
+		if( NULL != end_p )
+		{
+			memcpy(_sensor_main2_info, temp_p+4, end_p-(temp_p+4));
+		}
+	}
+
+	temp_p =strstr(buff_p,"id3");
+	if( NULL != temp_p )
+	{
+		end_p =strstr(temp_p,"\x0a");
+		if( NULL != end_p )
+		{
+			memcpy(_sensor_main3_info, temp_p+4, end_p-(temp_p+4));
+		}
+	}
+
 	return size;
 
 }
@@ -900,8 +976,74 @@ static ssize_t sprd_sensor_set_sensor_name_info(struct device *dev,
 static DEVICE_ATTR(camera_sensor_name, 0644, sprd_get_sensor_name_info,
 		   sprd_sensor_set_sensor_name_info);
 
-static char vga_sensor_bv[255];
+static char _camera_sn[255];
+static char _main_camera_sn[30];
+static char _sub_camera_sn[30];
+//static char _main2_camera_sn[30];
+//static char _main3_camera_sn[30];
 
+static ssize_t sprd_get_camera_SN(struct device *dev,
+		struct device_attribute *attr,
+		char *buf)
+{
+
+	pr_info("sprd_sensor: _camera_sn:%s\n", _camera_sn);
+	return scnprintf(buf, PAGE_SIZE, "%s\n",  _camera_sn);
+}
+static ssize_t sprd_set_camera_SN(struct device *dev,
+	struct device_attribute *attr,
+	const char *buf,
+	size_t size)
+{
+	char *buff_p = NULL;
+	char *temp_p = NULL;
+	char *end_p = NULL;
+
+	memset(_camera_sn, 0, 255);
+	memcpy(_camera_sn, buf, strlen(buf));
+	if (strlen(buf) >= 255) {
+		pr_err("out of the maxnum 255.\n");
+		return -EINVAL;
+	}
+
+	buff_p = _camera_sn;
+	temp_p = strstr(buff_p,"SN0:");
+	if( NULL != temp_p )
+	{
+		end_p = strstr(temp_p,"\x0a");
+		if( NULL != end_p){
+			memcpy(_main_camera_sn, temp_p+4, end_p-(temp_p+4));
+		}
+	}
+
+	temp_p =strstr(buff_p,"SN1:");
+	if( NULL != temp_p )
+	{
+		end_p = strstr(temp_p,"\x0a");
+	if( NULL != end_p){
+			memcpy(_sub_camera_sn, temp_p+4, end_p-(temp_p+4));
+		}
+	}
+
+	//temp_p =strstr(buff_p,"SN2:");
+	//if( NULL != temp_p )
+	//{
+	// 	memcpy(_main2_camera_sn, temp_p+4, 17);
+	//}
+
+	//temp_p =strstr(buff_p,"SN3:");
+	//if( NULL != temp_p )
+	//{
+	//	memcpy(_main3_camera_sn, temp_p+4, 17);
+	//}
+
+	return size;
+}
+
+static DEVICE_ATTR(camera_sensor_SN, 0644, sprd_get_camera_SN,
+		sprd_set_camera_SN);
+
+static char vga_sensor_bv[255];
 static ssize_t sprd_vga_sensor_read_bv(struct device *dev,
 					 struct device_attribute *attr,
 					 char *buf)
@@ -944,6 +1086,7 @@ static int sprd_sensor_core_module_init(void)
 	if (!p_data)
 		return -ENOMEM;
 	mutex_init(&p_data->sensor_id_lock);
+	mutex_init(&vga_sensor_mutex);
 	/*
 	wake_lock_init(&p_data->wakelock, WAKE_LOCK_SUSPEND,
 		       "Camera Sensor Waklelock");
@@ -962,6 +1105,12 @@ static int sprd_sensor_core_module_init(void)
 				 &dev_attr_camera_sensor_name);
 	if (ret < 0)
 		pr_err("fail to create sensor name list file");
+
+	ret = device_create_file(sensor_dev.this_device,
+				 &dev_attr_camera_sensor_SN);
+	if (ret < 0)
+		pr_err("fail to create sensor sn list file");
+
 	ret = device_create_file(sensor_dev.this_device,
 				 &dev_attr_vga_sensor_bv_value);
 	if (ret < 0)
@@ -979,10 +1128,13 @@ static void sprd_sensor_core_module_exit(void)
 	device_remove_file(sensor_dev.this_device,
 			   &dev_attr_camera_sensor_name);
 	device_remove_file(sensor_dev.this_device,
+			   &dev_attr_camera_sensor_SN);
+	device_remove_file(sensor_dev.this_device,
 		   &dev_attr_vga_sensor_bv_value);
 	sprd_sensor_unregister_driver();
 	if (p_data) {
 		mutex_destroy(&p_data->sensor_id_lock);
+		mutex_destroy(&vga_sensor_mutex);
 		wakeup_source_remove(p_data->ws);
 		wakeup_source_destroy(p_data->ws);
 		kfree(p_data);

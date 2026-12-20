@@ -20,7 +20,6 @@
 #include <linux/of_irq.h>
 #include <linux/scatterlist.h>
 #include <linux/sprd_iommu.h>
-#include <linux/sprd_ion.h>
 #include <linux/types.h>
 #include <sprd_mm.h>
 #include <linux/regmap.h>

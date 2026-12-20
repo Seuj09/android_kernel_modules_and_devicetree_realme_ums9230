@@ -459,13 +459,13 @@ static inline void arch_audio_codec_digital_reset_aon(void)
 }
 
 #if (defined(CONFIG_SND_SOC_UNISOC_SHARKL3) || defined(CONFIG_SND_SOC_UNISOC_SHARKL3_MODULE))
-static inline int arch_audio_codec_digital_reset()
+static inline int arch_audio_codec_digital_reset(void)
 {
 	arch_audio_codec_digital_reset_aon();
 	return 0;
 #elif (defined(CONFIG_SND_SOC_UNISOC_PIKE2) || defined(CONFIG_SND_SOC_UNISOC_PIKE2_MODULE) \
 	|| defined(CONFIG_SND_SOC_UNISOC_SHARKLE) || defined(CONFIG_SND_SOC_UNISOC_SHARKLE_MODULE))
-static inline void arch_audio_codec_digital_reset()
+static inline void arch_audio_codec_digital_reset(void)
 {
 	aon_apb_gpr_null_check();
 	aon_apb_reg_set(REG_AON_APB_APB_RST0, BIT_AON_APB_AUD_SOFT_RST);

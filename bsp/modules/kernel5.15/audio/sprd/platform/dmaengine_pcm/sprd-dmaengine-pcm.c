@@ -13,6 +13,7 @@
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/dma-mapping.h>
+#include <linux/iosys-map.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
@@ -214,12 +215,12 @@ static void snd_pcm_unmap_dmabuf(struct dma_buf_attachment *attach,
 	/* Nothing need to do */
 }
 
-static int snd_pcm_dmabuf_vmap(struct dma_buf *dmabuf, struct dma_buf_map *map)
+static int snd_pcm_dmabuf_vmap(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 	return 0;
 }
 
-static void snd_pcm_dmabuf_vunmap(struct dma_buf *dmabuf, struct dma_buf_map *map)
+static void snd_pcm_dmabuf_vunmap(struct dma_buf *dmabuf, struct iosys_map *map)
 {
 
 }
@@ -2367,4 +2368,5 @@ module_platform_driver(sprd_pcm_driver);
 MODULE_DESCRIPTION("SPRD ASoC PCM DMA");
 MODULE_AUTHOR("Jian chen <jian.chen@spreadtrum.com>");
 MODULE_LICENSE("GPL");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_ALIAS("platform:sprd-audio");

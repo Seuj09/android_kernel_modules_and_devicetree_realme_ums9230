@@ -110,10 +110,15 @@ static int sprd_flash_ic_init(void *drvd)
 	if (!drv_data)
 		return -EFAULT;
 
+	/* X6525: aw36515 LED2 rear torch/flash defaults */
 	if (drv_data->i2c_info) {
 		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x01, 0x00);
+		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x03, 0x3f);
+		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x04, 0x3f);
+		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, 0x3f);
+		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x06, 0x3f);
 		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x08, 0x1f);
-		pr_info("flash ic init ret %d %d\n", ret, __LINE__);
+		pr_info("flash ic aw36515 init ret %d %d\n", ret, __LINE__);
 	}
 	return 0;
 }
@@ -233,7 +238,9 @@ static int sprd_flash_ic_cfg_value_torch(void *drvd, uint8_t idx,
 	idx = drv_data->torch_led_index;
 
 	if (drv_data->i2c_info) {
-		flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, element->index * 8);
+		u8 cur = element->index ? (u8)min_t(int, element->index * 8, 0x7f) : 0x3f;
+		flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, cur);
+		flash_ic_driver_reg_write(drv_data->i2c_info, 0x06, cur);
 	}
 
 	return 0;
@@ -252,7 +259,9 @@ static int sprd_flash_ic_cfg_value_preflash(void *drvd, uint8_t idx,
 	idx = drv_data->torch_led_index;
 
 	if (drv_data->i2c_info) {
-		flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, element->index * 8);
+		u8 cur = element->index ? (u8)min_t(int, element->index * 8, 0x7f) : 0x3f;
+		flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, cur);
+		flash_ic_driver_reg_write(drv_data->i2c_info, 0x06, cur);
 	}
 
 	return 0;
@@ -271,7 +280,9 @@ static int sprd_flash_ic_cfg_value_highlight(void *drvd, uint8_t idx,
 	idx = drv_data->torch_led_index;
 
 	if (drv_data->i2c_info) {
-		flash_ic_driver_reg_write(drv_data->i2c_info, 0x03, element->index * 8);
+		u8 cur = element->index ? (u8)min_t(int, element->index * 8, 0x7f) : 0x3f;
+		flash_ic_driver_reg_write(drv_data->i2c_info, 0x03, cur);
+		flash_ic_driver_reg_write(drv_data->i2c_info, 0x04, cur);
 	}
 
 	return 0;
@@ -330,13 +341,26 @@ static int sprd_flash_ic_driver_probe(struct i2c_client *client,
 	if (ret)
 		pdata->torch_led_index = SPRD_FLASH_LED0;
 
+	{
+		int id0 = i2c_smbus_read_byte_data(client, 0x00);
+		int idc = i2c_smbus_read_byte_data(client, 0x0C);
+		pr_info("aw36515 probe: reg0x00=0x%x reg0x0C=0x%x\n", id0, idc);
+		if (idc == 0x3A) {
+			pr_info("aw36515: OCP81375 detected (0x3A), yielding\n");
+			return -ENODEV;
+		}
+		if (id0 < 0 && idc < 0) {
+			pr_err("aw36515: no I2C ACK at 0x%x\n", client->addr);
+			return -ENODEV;
+		}
+	}
 	ret = sprd_flash_ic_init(pdata);
 
 	ret = sprd_flash_register(&flash_ic_ops, pdata, SPRD_FLASH_REAR);
 
 	return ret;
 }
-static int sprd_flash_ic_driver_remove(struct i2c_client *client)
+static void sprd_flash_ic_driver_remove(struct i2c_client *client)
 {
 	struct flash_driver_data *pdata = NULL;
 	pr_info("flash-ic-driver remove");
@@ -346,8 +370,6 @@ static int sprd_flash_ic_driver_remove(struct i2c_client *client)
 
 	pdata = NULL;
 	client->dev.platform_data = NULL;
-
-	return 0;
 }
 
 static void sprd_flash_ic_driver_shutdown(struct i2c_client *client)

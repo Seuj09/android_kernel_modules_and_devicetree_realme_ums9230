@@ -138,7 +138,7 @@ static void silfp_hw_poweron(struct silfp_data *fp_dev)
 #ifdef BSP_SIL_POWER_SUPPLY_REGULATOR
     /* Power control by Regulators(LDO) */
     if ( fp_dev->avdd_ldo ) {
-        err = regulator_set_voltage(fp_dev->avdd_ldo, AVDD_MIN, AVDD_MAX);	/*set 2.8v*/
+        err = regulator_set_voltage(fp_dev->avdd_ldo, 2800000, 3300000);	/*x6525: 2.8v-3.3v*/
         err = regulator_enable(fp_dev->avdd_ldo);	/*enable regulator*/
         //pmic_set_register_value(PMIC_RG_VCAMA_CAL,0x0A);
     }
@@ -212,12 +212,14 @@ static void silfp_power_deinit(struct silfp_data *fp_dev)
 #ifdef BSP_SIL_POWER_SUPPLY_REGULATOR
     /* Power control by Regulators(LDO) */
     if ( fp_dev->avdd_ldo ) {
-        regulator_disable(fp_dev->avdd_ldo);	/*disable regulator*/
+        if (regulator_is_enabled(fp_dev->avdd_ldo) > 0)
+            regulator_disable(fp_dev->avdd_ldo);	/*disable regulator*/
         regulator_put(fp_dev->avdd_ldo);
         fp_dev->avdd_ldo = NULL;
     }
     if ( fp_dev->vddio_ldo ) {
-        regulator_disable(fp_dev->vddio_ldo);	/*disable regulator*/
+        if (regulator_is_enabled(fp_dev->vddio_ldo) > 0)
+            regulator_disable(fp_dev->vddio_ldo);	/*disable regulator*/
         regulator_put(fp_dev->vddio_ldo);
         fp_dev->vddio_ldo = NULL;
     }
@@ -317,8 +319,15 @@ static int silfp_parse_dts(struct silfp_data* fp_dev)
 
 #ifdef BSP_SIL_POWER_SUPPLY_REGULATOR
     // Todo: use correct settings.
+    /* x6525: regulator IS_ERR guards */
     fp_dev->avdd_ldo = regulator_get(&fp_dev->spi->dev, "avdd");
-    fp_dev->vddio_ldo= regulator_get(&fp_dev->spi->dev, "vddio");
+    if (IS_ERR(fp_dev->avdd_ldo)) {
+        LOG_MSG_DEBUG(ERR_LOG, "%s: avdd regulator_get failed: %ld\n", __func__, PTR_ERR(fp_dev->avdd_ldo));
+        fp_dev->avdd_ldo = NULL;
+    }
+    fp_dev->vddio_ldo = regulator_get(&fp_dev->spi->dev, "vddio");
+    if (IS_ERR(fp_dev->vddio_ldo))
+        fp_dev->vddio_ldo = NULL;
 #endif /* BSP_SIL_POWER_SUPPLY_REGULATOR */
 
     /* Get the SPI Max speed */
@@ -401,10 +410,9 @@ static int silfp_resource_init(struct silfp_data *fp_dev, struct fp_dev_init_t *
     fp_dev->rst_port = -1;
     silfp_parse_dts(fp_dev);
 
-    status = use_pinctrl_init(fp_dev);
-    if (status) {
-        LOG_MSG_DEBUG(ERR_LOG,"[%s] spi pinctrl init failed\n",__func__);
-        goto pinctrl_err;
+    if (use_pinctrl_init(fp_dev)) {
+        LOG_MSG_DEBUG(INFO_LOG,"[%s] no spi pinctrl configured, continuing\n",__func__);
+        fp_dev->fingerprint_pinctrl = NULL;
     }
 
 #ifdef BSP_SIL_POWER_SUPPLY_GPIO
@@ -432,15 +440,11 @@ static int silfp_resource_init(struct silfp_data *fp_dev, struct fp_dev_init_t *
 #endif /* BSP_SIL_POWER_SUPPLY_GPIO */
     fp_dev->rst_port = of_get_named_gpio(fp_dev->spi->dev.of_node, "rst-gpios", 0);
     if (fp_dev->rst_port >= 0 ) {
-        gpio_free(fp_dev->rst_port);
-    }
-
-    if (fp_dev->rst_port >= 0 ) {
         ret = gpio_request(fp_dev->rst_port, "SILFP_RST_PIN");
         if (ret < 0) {
             LOG_MSG_DEBUG(ERR_LOG, "[%s] Failed to request GPIO=%d, ret=%d",__func__,(s32)fp_dev->rst_port, ret);
             status = -ENODEV;
-            goto err_rst;
+            goto err;
         } else {
             gpio_direction_output(fp_dev->rst_port, 0);
             msleep(50);
@@ -452,13 +456,11 @@ static int silfp_resource_init(struct silfp_data *fp_dev, struct fp_dev_init_t *
 
     fp_dev->int_port = of_get_named_gpio(fp_dev->spi->dev.of_node, "irq-gpios", 0);
     LOG_MSG_DEBUG(INFO_LOG, "[%s] int_port %d, rst_port %d.\n",__func__,fp_dev->int_port,fp_dev->rst_port);
-    if (fp_dev->int_port >= 0 ) {
-        gpio_free(fp_dev->int_port);
-    }
-
     ret = gpio_request(fp_dev->int_port, "SILFP_INT_IRQ");
     if (ret < 0) {
         LOG_MSG_DEBUG(ERR_LOG, "[%s] Failed to request GPIO=%d, ret=%d",__func__,(s32)fp_dev->int_port, ret);
+        if (fp_dev->rst_port >= 0)
+            gpio_free(fp_dev->rst_port);
         status = -ENODEV;
         goto err;
     } else {
@@ -506,16 +508,14 @@ static int silfp_resource_init(struct silfp_data *fp_dev, struct fp_dev_init_t *
     return status;
 
 err_input:
-    if (fp_dev->rst_port >= 0 ) {
-        gpio_free(fp_dev->rst_port);
-    }
-
-err_rst:
     free_irq(fp_dev->irq, fp_dev);
     gpio_direction_input(fp_dev->int_port);
 
 err_irq:
     gpio_free(fp_dev->int_port);
+    if (fp_dev->rst_port >= 0 ) {
+        gpio_free(fp_dev->rst_port);
+    }
 
 #ifdef BSP_SIL_POWER_SUPPLY_GPIO
     gpio_free(fp_dev->vddio_port);
@@ -527,7 +527,6 @@ err_avdd:
     fp_dev->vddio_port = -1;
 #endif /* BSP_SIL_POWER_SUPPLY_GPIO */
 
-pinctrl_err:
     use_pinctrl_deinit(fp_dev);
 
 err:

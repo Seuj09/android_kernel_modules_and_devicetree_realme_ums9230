@@ -406,3 +406,4 @@ module_platform_driver(sprd_cpp_driver);
 MODULE_DESCRIPTION("CPP Driver");
 MODULE_AUTHOR("Multimedia_Camera@unisoc");
 MODULE_LICENSE("GPL");
+MODULE_IMPORT_NS(DMA_BUF);

@@ -113,8 +113,9 @@ static long mas_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		break;
 	case MA_IOC_SLEP:
 		irq_flag = 0;
-		ioctl_ret = wait_event_freezekillable_unsafe(gWaitq,
-				irq_flag != 0);
+		ioctl_ret = wait_event_state(gWaitq,
+				irq_flag != 0,
+				TASK_KILLABLE | TASK_FREEZABLE);
 		return ioctl_ret;
 	case MA_IOC_WKUP:
 		/*wake up, schedule the process into the runqueue*/
@@ -328,7 +329,7 @@ int mas_mmap(struct file *filp, struct vm_area_struct *vma)
 	if (remap_pfn_range(vma, vma->vm_start, page,
 		(vma->vm_end - vma->vm_start), vma->vm_page_prot))
 		return -1;
-	vma->vm_flags |= (VM_DONTEXPAND | VM_DONTDUMP);
+	vm_flags_set(vma, VM_DONTEXPAND | VM_DONTDUMP);
 	return 0;
 }
 

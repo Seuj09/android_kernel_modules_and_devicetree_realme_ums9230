@@ -2267,17 +2267,16 @@ int sipa_i2c_probe(
 }
 EXPORT_SYMBOL(sipa_i2c_probe);
 
-int sipa_i2c_remove(
+void sipa_i2c_remove(
 	struct i2c_client *client)
 {
-	int ret = 0;
 	sipa_dev_t *si_pa = NULL;
 
 	pr_info("[ info][%s] %s: remove \r\n", LOG_FLAG, __func__);
 
 	si_pa = (sipa_dev_t *)dev_get_drvdata(&client->dev);
 	if (NULL == si_pa)
-		return 0;
+		return;
 
 	if (IS_DIGITAL_PA_TYPE(si_pa->chip_type)) {
 		cancel_delayed_work_sync(&si_pa->interrupt_work);
@@ -2290,8 +2289,6 @@ int sipa_i2c_remove(
 	si_pa->client = NULL;
 
 	put_sipa_dev(si_pa);
-
-	return ret;
 }
 EXPORT_SYMBOL(sipa_i2c_remove);
 

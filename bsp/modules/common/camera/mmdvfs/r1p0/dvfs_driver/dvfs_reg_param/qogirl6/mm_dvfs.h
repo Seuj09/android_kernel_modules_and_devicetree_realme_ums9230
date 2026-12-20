@@ -29,7 +29,6 @@
 #include <linux/dma-buf.h>
 #include <linux/scatterlist.h>
 #include <linux/sprd_iommu.h>
-#include <linux/sprd_ion.h>
 
 #include "mm_dvfs_reg.h"
 #include "top_dvfs_reg.h"

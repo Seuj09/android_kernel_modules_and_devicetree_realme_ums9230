@@ -17,7 +17,9 @@
 #include <linux/types.h>
 #include <linux/sprd_iommu.h>
 #include <linux/version.h>
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+#include <linux/sprd_dmabuf.h>
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 #include <uapi/linux/sprd_dmabuf.h>
 #endif
 
@@ -29,7 +31,9 @@ struct pfiommu_info {
 	size_t size[3];
 	unsigned long iova[3];
 	struct dma_buf *dmabuf_p[3];
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+	struct iosys_map map;
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 	struct dma_buf_map map;
 #endif
 	unsigned int offset[3];

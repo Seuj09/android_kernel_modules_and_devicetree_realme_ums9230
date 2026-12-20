@@ -30,7 +30,6 @@ ccflags-y += -I$(KO_MODULE_PATH)/../interface/cam_sys
 ccflags-y += -I$(KO_MODULE_PATH)/../os_adapt/linux
 ccflags-y += -I$(KO_MODULE_PATH)/$(CPP_DIR)/inc
 ccflags-y += -I$(KO_MODULE_PATH)/$(CPP_DIR)/hw/$(ADAPT_DIR)
-ccflags-y += -I$(srctree)/drivers/staging/android/ion
 
 #
 # Final Objects

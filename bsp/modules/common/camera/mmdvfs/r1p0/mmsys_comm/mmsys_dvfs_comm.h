@@ -42,7 +42,9 @@
 #define TOP_SW_DVFS_ENABLE 0 //1:enable    0:disable
 #define MM_SW_DVFS_ENABLE 0  //1:enable    0:disable
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#ifndef DEVFREQ_NAME_LEN
 #define DEVFREQ_NAME_LEN 16
+#endif
 #endif
 
 

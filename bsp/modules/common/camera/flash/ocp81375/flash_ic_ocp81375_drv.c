@@ -126,6 +126,8 @@ struct ocp81375_flash_driver_data {
 	struct mutex i2c_lock;
 	void *priv;
 	struct flash_ic_cfg flash_cfg;
+	int torch_en_gpio;
+	int chip_en_gpio;
 };
 
 static int highlight_open = 0;
@@ -275,6 +277,26 @@ static void timerInit(void)
 }
 #endif
 
+static void ocp81375_chip_en_set(struct ocp81375_flash_driver_data *drv_data, bool on)
+{
+	if (!drv_data || !gpio_is_valid(drv_data->chip_en_gpio))
+		return;
+	if (on) {
+		if (!gpio_get_value_cansleep(drv_data->chip_en_gpio)) {
+			gpio_direction_output(drv_data->chip_en_gpio, 1);
+			usleep_range(2000, 3000);
+			if (drv_data->i2c_info) {
+				flash_ocp81375_driver_reg_write(drv_data->i2c_info, FLASH_IC_REG_TIMEOUT, 0x19);
+				flash_ocp81375_driver_reg_write(drv_data->i2c_info, FLASH_IC_REG_IVFM, 0x59);
+				flash_ocp81375_driver_reg_write(drv_data->i2c_info, REG_BOOST_CONFIG, 0x0B);
+			}
+		}
+	} else {
+		if (!(ocp81375_reg_value[FLASH_IC_REG_ENABLE] & 0x03) && !highlight_open)
+			gpio_direction_output(drv_data->chip_en_gpio, 0);
+	}
+}
+
 static int sprd_flash_ocp81375_init(void *drvd)
 {
 	struct ocp81375_flash_driver_data *drv_data = (struct ocp81375_flash_driver_data *)drvd;
@@ -305,8 +327,15 @@ static int ocp81375_open_torch_bk(void *drvd, uint8_t idx)
 	if (!drv_data)
 		return -EFAULT;
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add start*/
+	ocp81375_chip_en_set(drv_data, true);
 	sprd_flash_ocp81375_clear_flag(drv_data);
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add end*/
+	if (gpio_is_valid(drv_data->torch_en_gpio))
+		gpio_direction_output(drv_data->torch_en_gpio, 1);
+	if (ocp81375_reg_value[REG_TORCH_CURRENT_LED1] == 0)
+		ocp81375_reg_value[REG_TORCH_CURRENT_LED1] = led1_level_torch[7] ? led1_level_torch[7] : 0x16;
+	if (ocp81375_reg_value[REG_TORCH_CURRENT_LED2] == 0)
+		ocp81375_reg_value[REG_TORCH_CURRENT_LED2] = led2_level_torch[7] ? led2_level_torch[7] : 0x16;
 	if (drv_data->i2c_info) {
 		if( LED1_BK == drv_data->flash_cfg.flash_idx || LED1_BK_LED2_FRONT == drv_data->flash_cfg.flash_idx){
 			/*add by bingfeng.li for sprd platform support 360flash systemUI flash device node. add start*/
@@ -355,6 +384,7 @@ static int ocp81375_open_torch_front(void *drvd, uint8_t idx)
 	if (!drv_data)
 		return -EFAULT;
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add start*/
+	ocp81375_chip_en_set(drv_data, true);
 	sprd_flash_ocp81375_clear_flag(drv_data);
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add end*/
 	if (drv_data->i2c_info) {
@@ -453,6 +483,9 @@ static int ocp81375_close_torch_bk(void *drvd, uint8_t idx)
 			pr_err("Error::sprd_flash_ocp81375_close_torch_bk  idx = %d!!!\n",drv_data->flash_cfg.flash_idx);
 		}
 	}
+	if (gpio_is_valid(drv_data->torch_en_gpio))
+		gpio_direction_output(drv_data->torch_en_gpio, 0);
+	ocp81375_chip_en_set(drv_data, false);
 	return 0;
 }
 
@@ -485,6 +518,7 @@ static int ocp81375_close_torch_front(void *drvd, uint8_t idx)
 		}
 		pr_info("sprd_flash_ocp81375_close_torch_front  idx = %d\n",idx);
 	}
+	ocp81375_chip_en_set(drv_data, false);
 	return 0;
 }
 
@@ -516,6 +550,7 @@ static int sprd_flash_ocp81375_close_preflash(void *drvd, uint8_t idx)
 	if (drv_data->i2c_info) {
 		flash_ocp81375_driver_reg_write(drv_data->i2c_info, REG_BOOST_CONFIG, 0x0B);
 	}
+	ocp81375_chip_en_set(drv_data, false);
 	return 0;
 }
 
@@ -526,11 +561,12 @@ static int sprd_flash_ocp81375_open_highlight_bk(void *drvd, uint8_t idx)
 #endif
 	struct ocp81375_flash_driver_data *drv_data = (struct ocp81375_flash_driver_data *)drvd;
 	pr_info("sprd_flash_ocp81375_open_highlight_bk  idx = %d\n",idx);
+	if (!drv_data)
+		return -EFAULT;
+	ocp81375_chip_en_set(drv_data, true);
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add start*/
 	sprd_flash_ocp81375_clear_flag(drv_data);
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add end*/
-	if (!drv_data)
-		return -EFAULT;
 	if (drv_data->i2c_info) {
 		if(1 ==  highlight_open){
 			if (drv_data->i2c_info) {
@@ -589,11 +625,12 @@ static int sprd_flash_ocp81375_open_highlight_front(void *drvd, uint8_t idx)
 	ktime_t ktime;
 #endif
 	struct ocp81375_flash_driver_data *drv_data = (struct ocp81375_flash_driver_data *)drvd;
+	if (!drv_data)
+		return -EFAULT;
+	ocp81375_chip_en_set(drv_data, true);
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add start*/
 	sprd_flash_ocp81375_clear_flag(drv_data);
 // add search&clear all flag. ping.luan@transsion.com, 2021-6-24 add end*/
-	if (!drv_data)
-		return -EFAULT;
 	if (drv_data->i2c_info) {
 		if(1 ==  highlight_open){
 			if (drv_data->i2c_info) {
@@ -655,6 +692,7 @@ static int sprd_flash_ocp81375_close_highlight(void *drvd, uint8_t idx)
 		return -EFAULT;
 	if (drv_data->i2c_info) {
 		ret = flash_ocp81375_driver_reg_write(drv_data->i2c_info, FLASH_IC_REG_ENABLE, 0x00);
+		ocp81375_reg_value[FLASH_IC_REG_ENABLE] = 0x0;
 		pr_info("sprd_flash_ocp81375_close_highlight  ret= %d,idx = %d\n", ret,idx);
 	}
 #ifdef OCP81375_SOFT_TIMEOUT
@@ -665,6 +703,7 @@ static int sprd_flash_ocp81375_close_highlight(void *drvd, uint8_t idx)
 	}
 #endif
 	highlight_open = 0;
+	ocp81375_chip_en_set(drv_data, false);
 	return ret;
 }
 
@@ -1226,6 +1265,8 @@ static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client,
 		return -ENODEV;
 	}
 	ret = of_property_read_u32(dev->of_node, "flash-ic", &j);
+	if (ret)
+		ret = of_property_read_u32(dev->of_node, "sprd,flash-ic", &j);
 	if (ret || j != 81375)
 		return -ENODEV;
 
@@ -1237,18 +1278,26 @@ static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client,
 	mutex_init(&pdata->i2c_lock);
 	pdata->i2c_info->addr = (I2C_SLAVEADDR);
 
+	pdata->chip_en_gpio = of_get_named_gpio(dev->of_node, "flash-chip-en-gpios", 0);
+	if (gpio_is_valid(pdata->chip_en_gpio)) {
+		if (devm_gpio_request_one(dev, pdata->chip_en_gpio, GPIOF_OUT_INIT_HIGH, "flash-chip-en"))
+			pdata->chip_en_gpio = -EINVAL;
+		else
+			usleep_range(2000, 3000);
+	}
 	flash_ocp81375_driver_reg_read(client, REG_DEVICE_ID, &device_id);
 	if(device_id  != OCP81375_DEVICE_ID){
-		pr_err("device id not match!,id = %d\n",device_id);
+		pr_err("device id not match!,id = 0x%x\n",device_id);
+		ret = -ENODEV;
 		goto exit;
 	}else{
 		pr_info("flash-ic-driver ocp81375 probe	device_id= %d\n",device_id);
 	}
 	ret = of_property_read_u32(dev->of_node, "flash-idx", &pdata->flash_cfg.flash_idx);
-	if (ret){
-		pdata->flash_cfg.flash_idx = 0;
-		pr_err("flash-idx no cfg\n");
-		goto exit;
+	if (ret) {
+		pdata->flash_cfg.flash_idx = LED1_BK;
+		ret = 0;
+		pr_info("flash-idx no cfg, defaulting to LED1_BK (%u)\n", LED1_BK);
 	}
 	flash_index = pdata->flash_cfg.flash_idx;
 
@@ -1266,15 +1315,33 @@ static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client,
 		((LED1_FRONT <= flash_index) && (LED1_FRONT_LED2_BK >= flash_index))){
 		sprd_flash_register(&flash_ic_ops_front, pdata, 1);
 	}
+	pdata->torch_en_gpio = of_get_named_gpio(dev->of_node, "flash-torch-en-gpios", 0);
+	if (gpio_is_valid(pdata->torch_en_gpio)) {
+		if (devm_gpio_request_one(dev, pdata->torch_en_gpio, GPIOF_OUT_INIT_LOW, "flash-torch-en"))
+			pdata->torch_en_gpio = -EINVAL;
+	}
+	for (j = 0; j < OCP81375_LEVEL_NUM; j++) {
+		led1_level_torch[j] = ((18000 / OCP81375_LEVEL_NUM) * (j + 1)) / 390;
+		if (led1_level_torch[j] < 1) led1_level_torch[j] = 1;
+		led2_level_torch[j] = led1_level_torch[j];
+		led1_level_flash[j] = ((100000 / OCP81375_LEVEL_NUM) * (j + 1)) / 1563;
+		if (led1_level_flash[j] < 1) led1_level_flash[j] = 1;
+		led2_level_flash[j] = led1_level_flash[j];
+	}
+	ocp81375_reg_value[REG_TORCH_CURRENT_LED1] = led1_level_torch[7];
+	ocp81375_reg_value[REG_TORCH_CURRENT_LED2] = led2_level_torch[7];
 	drv_data_tmp = pdata;
+	ocp81375_chip_en_set(pdata, false);
 	pr_info("flash-ic-driver ocp81375 probe succeed\n");
 	return 0;
 exit:
+	if (gpio_is_valid(pdata->chip_en_gpio))
+		gpio_direction_output(pdata->chip_en_gpio, 0);
 	pr_info("flash-ic-driver ocp81375 probe failed\n");
 	return ret;
 
 }
-static int sprd_flash_ocp81375_driver_remove(struct i2c_client *client)
+static void sprd_flash_ocp81375_driver_remove(struct i2c_client *client)
 {
 	struct ocp81375_flash_driver_data *pdata = NULL;
 	pr_info("sprd_flash_ocp81375_driver_remove");
@@ -1288,7 +1355,6 @@ static int sprd_flash_ocp81375_driver_remove(struct i2c_client *client)
 
 	pdata = NULL;
 	client->dev.platform_data = NULL;
-	return 0;
 }
 
 static void sprd_flash_ocp81375_driver_shutdown(struct i2c_client *client)

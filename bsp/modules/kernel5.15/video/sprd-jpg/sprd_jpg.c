@@ -126,6 +126,9 @@ static irqreturn_t jpg_isr(int irq, void *data)
 
 	struct jpg_fh *jpg_fp = hw_dev.jpg_fp;
 
+	if (!jpg_fp)
+		return IRQ_NONE;
+
 	if (jpg_fp->is_clock_enabled == 0) {
 		__pm_stay_awake(&jpg_wakelock);
 		return IRQ_WAKE_THREAD;
@@ -789,4 +792,5 @@ module_platform_driver(jpg_driver);
 
 MODULE_DESCRIPTION("SPRD JPG Driver");
 MODULE_LICENSE("GPL v2");
+MODULE_IMPORT_NS(DMA_BUF);
 

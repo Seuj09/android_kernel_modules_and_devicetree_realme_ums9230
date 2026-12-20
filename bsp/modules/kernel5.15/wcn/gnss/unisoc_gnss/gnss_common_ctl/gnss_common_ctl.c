@@ -27,7 +27,6 @@
 #include <linux/notifier.h>
 #include <linux/version.h>
 #include "wcn_bus.h"
-#include <linux/platform_data/sprd_ump96xx_tsensor.h>
 #include "gnss_common.h"
 
 #define GNSS_DATA_BASE_TYPE_H  16

@@ -55,7 +55,7 @@ struct sprd_asoc_hook_spk_priv {
 
 static struct sprd_asoc_hook_spk_priv hook_spk_priv;
 
-#define GENERAL_SPK_MODE 10
+#define GENERAL_SPK_MODE 16
 
 #define EN_LEVEL 1
 
@@ -121,11 +121,16 @@ static void hook_gpio_pulse_control(unsigned int gpio, unsigned int mode)
 	unsigned long flags;
 
 	spin_lock_irqsave(lock, flags);
+	/* X6525_AUDIO_MAX_VOL: stock Transsion 10 us 1-wire pulse timing + clean LOW->HIGH start */
+	if (gpio_get_value(gpio) == EN_LEVEL) {
+		gpio_set_value(gpio, !EN_LEVEL);
+		udelay(500);
+	}
 	for (i = 1; i < mode; i++) {
 		gpio_set_value(gpio, EN_LEVEL);
-		udelay(2);
+		udelay(10);
 		gpio_set_value(gpio, !EN_LEVEL);
-		udelay(2);
+		udelay(10);
 	}
 
 	gpio_set_value(gpio, EN_LEVEL);
@@ -177,8 +182,8 @@ static int hook_general_spk(int id, int on)
 	/* Off */
 	if (!on) {
 		gpio_set_value(gpio, !EN_LEVEL);
-		/* aviod pulses less than 1ms */
-		msleep(2);
+		/* stock Transsion 5ms PA shutdown settle */
+		msleep(5);
 		return HOOK_OK;
 	}
 
@@ -223,7 +228,7 @@ static int hook_general_spk_for_sia8xx(int id, int on)
 }
 
 static struct sprd_asoc_ext_hook_map ext_hook_arr[] = {
-	{"general_speaker", hook_general_spk, EN_LEVEL},
+	{"general_speaker", hook_general_spk, !EN_LEVEL},
     {"hook_general_spk_for_sia8xx", hook_general_spk_for_sia8xx, !EN_LEVEL},
 };
 

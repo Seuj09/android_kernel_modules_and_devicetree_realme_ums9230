@@ -19,7 +19,7 @@
 #include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/string.h>
-#include <uapi/sound/sprd_audiodsp_ioctl.h>
+#include "sprd_audiodsp_ioctl.h"
 
 #include "agdsp_pd.h"
 #include "audio_mem.h"

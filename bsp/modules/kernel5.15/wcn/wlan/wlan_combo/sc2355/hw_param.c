@@ -467,7 +467,7 @@ static int hw_param_nvm_parse(struct sprd_priv *priv, const char *path, void *p_
 	return ret;
 }
 
-static char *get_project_name()
+static char *get_project_name(void)
 {
 	struct device_node *cmdline_node;
 	const char *cmd_line = 0;
@@ -537,7 +537,7 @@ int sc2355_get_nvm_table(struct sprd_priv *priv, struct wifi_conf_t *p)
 		printk("[kernel] SYSTEM_WIFI_CONFIG_FILE_HULK 23713");
 		return hw_param_nvm_parse(priv, SYSTEM_WIFI_CONFIG_FILE_HULK, (void *)p);
 	}else{
-		printk("[kernel] SYSTEM_WIFI_CONFIG_FILE");
-		return hw_param_nvm_parse(priv, SYSTEM_WIFI_CONFIG_FILE_HULK, (void *)p);
+		printk("[kernel] SYSTEM_WIFI_CONFIG_FILE (x6525)\n");
+		return hw_param_nvm_parse(priv, SYSTEM_WIFI_CONFIG_FILE, (void *)p);
 	}
 }
