@@ -20,6 +20,7 @@
 #include <linux/of_dma.h>
 #include <linux/slab.h>
 #include <linux/timer.h>
+#include <linux/version.h>
 #include <sound/core.h>
 #include <sound/compress_driver.h>
 #include <sound/compress_offload.h>
@@ -795,7 +796,9 @@ int compr_stream_config_dma1(struct snd_compr_stream *substream,
 	cfg_ptr->config.src_addr_width = DMA_SLAVE_BUSWIDTH_2_BYTES;
 	cfg_ptr->config.dst_addr_width = DMA_SLAVE_BUSWIDTH_2_BYTES;
 	cfg_ptr->config.src_maxburst = period;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
 	cfg_ptr->config.slave_id = 0;
+#endif
 	//cfg_ptr->config.step = DMA_SLAVE_BUSWIDTH_2_BYTES;
 	cfg_ptr->config.direction = DMA_MEM_TO_DEV;
 	if (substream->direction == SND_COMPRESS_PLAYBACK) {
@@ -958,7 +961,9 @@ int compr_stream_config_dma0(struct snd_compr_stream *substream,
 	dma_config_ptr->config.src_addr_width = DMA_SLAVE_BUSWIDTH_4_BYTES;
 	dma_config_ptr->config.dst_addr_width = DMA_SLAVE_BUSWIDTH_4_BYTES;
 	dma_config_ptr->config.src_maxburst = period;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
 	dma_config_ptr->config.slave_id =  hw_req_id;
+#endif
 	//dma_config_ptr->config.step = DMA_SLAVE_BUSWIDTH_4_BYTES;
 	dma_config_ptr->config.direction = DMA_MEM_TO_DEV;
 	if (substream->direction == SND_COMPRESS_PLAYBACK) {

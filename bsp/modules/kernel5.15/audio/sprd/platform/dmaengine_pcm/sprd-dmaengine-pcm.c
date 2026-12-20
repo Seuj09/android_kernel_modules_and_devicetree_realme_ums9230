@@ -27,6 +27,7 @@
 #include <linux/string.h>
 #include <linux/sysfs.h>
 #include <linux/suspend.h>
+#include <linux/version.h>
 #include <sound/core.h>
 #include <sound/initval.h>
 #include <sound/soc.h>
@@ -1489,7 +1490,9 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 		cfg->config.src_addr_width = dma_data->desc.datawidth;
 		cfg->config.dst_addr_width = dma_data->desc.datawidth;
 		cfg->config.src_maxburst = fragments_len;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
 		cfg->config.slave_id =  dma_data->channels[i];
+#endif
 		if (is_playback) {
 			//cfg->config.step = dma_data->desc.src_step;
 			cfg->config.src_port_window_size = dma_data->desc.src_step;
@@ -1540,7 +1543,7 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 			(int)cfg->config.src_addr_width,
 			(int)cfg->config.dst_addr_width,
 			cfg->dma_config_flag,
-			(int)cfg->config.src_maxburst, cfg->config.slave_id,
+			(int)cfg->config.src_maxburst, dma_data->channels[i],
 			(int)cfg->config.src_port_window_size, (void *)cfg->ll_cfg.virt_addr,
 			(unsigned long)cfg->ll_cfg.phy_addr,
 			(unsigned long)cfg->config.dst_addr,

@@ -17,6 +17,10 @@
 #include <linux/types.h>
 #include <linux/device.h>
 #include <linux/sprd_iommu.h>
+#include <linux/version.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+#include <linux/iosys-map.h>
+#endif
 
 #include "cam_types.h"
 
