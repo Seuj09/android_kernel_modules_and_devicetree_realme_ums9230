@@ -146,7 +146,11 @@ static int sprd_sensor_free_gpio(struct device *dev,
 		sensor_info->gpio_tab[i] = of_get_named_gpio(dev->of_node,
 						sprd_sensor_gpio_names[i], 0);
 		if (gpio_is_valid(sensor_info->gpio_tab[i]))
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
 			devm_gpio_free(dev, sensor_info->gpio_tab[i]);
+#else
+			(void)dev; /* devm_gpio_request auto-releases on device teardown */
+#endif
 
 	}
 

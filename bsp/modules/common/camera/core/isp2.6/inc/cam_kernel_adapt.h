@@ -24,6 +24,9 @@
 #include <linux/dma-heap.h>
 #include <linux/fcntl.h>
 #include <linux/sprd_dmabuf.h>
+#ifndef ION_FLAG_CACHED
+#define ION_FLAG_CACHED		1
+#endif
 #endif
 #else
 #include <video/sprd_mmsys_pw_domain.h>
