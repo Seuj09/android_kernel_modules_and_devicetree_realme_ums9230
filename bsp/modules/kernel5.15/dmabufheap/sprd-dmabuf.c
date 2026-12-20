@@ -1507,7 +1507,9 @@ static int x6525_ion_get_phys(int fd, __u64 *addr_out, __u64 *len_out)
 		} else {
 			ret = -EINVAL;
 		}
-	} else if (dmabuf->exp_name && strstr(dmabuf->exp_name, "cma")) {
+	} else if (dmabuf->exp_name &&
+		   (!strcmp(dmabuf->exp_name, "uncached_carveout_mm") ||
+		    strstr(dmabuf->exp_name, "cma"))) {
 		struct cma_heap_buffer *cmabuf = dmabuf->priv;
 
 		if (cmabuf && cmabuf->cma_pages) {

@@ -642,10 +642,12 @@ int gsp_kcfg_iommu_map(struct gsp_kcfg *kcfg)
 			continue;
 		}
 
-		if ((strcmp(dmabuf->exp_name, "system") &&
+		if (dmabuf->exp_name &&
+		    (strcmp(dmabuf->exp_name, "system") &&
 		     strcmp(dmabuf->exp_name, "system-uncached"))) {
 			GSP_DEBUG("layer[%d] no need to iommu map\n", gsp_layer_to_type(layer));
-			if (strstr(dmabuf->exp_name, "cma")) {
+			if (!strcmp(dmabuf->exp_name, "uncached_carveout_mm") ||
+			    strstr(dmabuf->exp_name, "cma")) {
 				GSP_DEBUG("layer[%d] use cma buffer", gsp_layer_to_type(layer));
 				buffer2 = (struct cma_heap_buffer *)dmabuf->priv;
 				if (!buffer2 || !buffer2->cma_pages) {
