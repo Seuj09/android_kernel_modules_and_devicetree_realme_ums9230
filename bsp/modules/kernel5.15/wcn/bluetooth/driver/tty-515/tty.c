@@ -1438,7 +1438,7 @@ static  int pcie_data_transmit(uint8_t *data, size_t count)
     return mtty_pcie_write(NULL, data, count);
 }
 
-#if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
+#if (KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE)
 static ssize_t mtty_sipc_write_plus(struct tty_struct *tty,
 		const unsigned char *buf, size_t count)
 #else
@@ -1473,7 +1473,7 @@ static int mtty_sipc_write_plus(struct tty_struct *tty,
 	return ret;
 }
 
-#if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
+#if (KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE)
 static ssize_t mtty_sdio_write_plus(struct tty_struct *tty,
 		const unsigned char *buf, size_t count)
 #else
@@ -1508,7 +1508,7 @@ static int mtty_sdio_write_plus(struct tty_struct *tty,
 	return ret;
 }
 
-#if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
+#if (KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE)
 static ssize_t mtty_pcie_write_plus(struct tty_struct *tty,
 		const unsigned char *buf, size_t count)
 #else
@@ -1543,7 +1543,7 @@ static int mtty_pcie_write_plus(struct tty_struct *tty,
 	return ret;
 }
 
-#if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
+#if (KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE)
 static ssize_t mtty_sipc2_write_plus(struct tty_struct *tty,
 		const unsigned char *buf, size_t count)
 #else

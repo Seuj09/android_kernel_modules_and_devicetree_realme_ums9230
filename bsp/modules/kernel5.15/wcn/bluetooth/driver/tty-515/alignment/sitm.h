@@ -62,7 +62,7 @@ struct packet_receive_data_t {
 typedef int (*frame_complete_cb)(uint8_t *data, size_t len);
 typedef int (*data_ready_cb)(uint8_t *data, uint32_t len);
 
-#if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
+#if (KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE)
 ssize_t sitm_write(const uint8_t *buf, size_t count, frame_complete_cb frame_complete);
 #else
 int sitm_write(const uint8_t *buf, int count, frame_complete_cb frame_complete);
