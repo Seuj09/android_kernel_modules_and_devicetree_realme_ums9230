@@ -19,8 +19,13 @@
 #
 
 # make $(src) as absolute path if it is not already, by prefixing $(srctree)
-# This is to prevent any build issue due to wrong path.
+# for in-tree builds or resolving against $(CURDIR) for out-of-tree builds
+# (Linux 6.13+ Kbuild sets src := ./. for KBUILD_EXTMOD).
+ifeq ($(KBUILD_EXTMOD),)
 src:=$(if $(patsubst /%,,$(src)),$(srctree)/$(src),$(src))
+else
+src:=$(if $(patsubst /%,,$(src)),$(abspath $(src)),$(src))
+endif
 #sprd: new platform dir for kernel
 platform_dir:=../../sprd/natt/platform
 
