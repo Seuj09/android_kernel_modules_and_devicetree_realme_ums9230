@@ -213,11 +213,9 @@ static int sprd_dummy_connector_probe(struct platform_device *pdev)
 	return component_add(&pdev->dev, &dummy_connector_component_ops);
 }
 
-static int sprd_dummy_connector_remove(struct platform_device *pdev)
+static void sprd_dummy_connector_remove(struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &dummy_connector_component_ops);
-
-	return 0;
 }
 
 static const struct of_device_id dummy_connector_of_match[] = {

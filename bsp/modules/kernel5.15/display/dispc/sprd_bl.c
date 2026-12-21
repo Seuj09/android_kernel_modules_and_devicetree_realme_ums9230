@@ -41,7 +41,6 @@ int sprd_cabc_backlight_update(struct backlight_device *bd)
 	mutex_lock(&bd->update_lock);
 
 	if (bd->props.power != FB_BLANK_UNBLANK ||
-	    bd->props.fb_blank != FB_BLANK_UNBLANK ||
 	    bd->props.state & BL_CORE_FBBLANK) {
 		mutex_unlock(&bd->update_lock);
 		return 0;
@@ -53,7 +52,7 @@ int sprd_cabc_backlight_update(struct backlight_device *bd)
 	duty_cycle = bl->cabc_level * state.period;
 	do_div(duty_cycle, bl->scale);
 	state.duty_cycle = duty_cycle;
-	pwm_apply_state(bl->pwm, &state);
+	pwm_apply_might_sleep(bl->pwm, &state);
 
 	mutex_unlock(&bd->update_lock);
 
@@ -70,7 +69,6 @@ static int sprd_pwm_backlight_update(struct backlight_device *bd)
 	sprd_backlight_normalize_map(bd, &level);
 
 	if (bd->props.power != FB_BLANK_UNBLANK ||
-	    bd->props.fb_blank != FB_BLANK_UNBLANK ||
 	    bd->props.state & BL_CORE_FBBLANK)
 		level = 0;
 
@@ -97,7 +95,7 @@ static int sprd_pwm_backlight_update(struct backlight_device *bd)
 		state.duty_cycle = 0;
 		state.enabled = false;
 	}
-	pwm_apply_state(bl->pwm, &state);
+	pwm_apply_might_sleep(bl->pwm, &state);
 
 	return 0;
 }
@@ -221,7 +219,7 @@ static int sprd_backlight_probe(struct platform_device *pdev)
 	}
 	pwm_init_state(bl->pwm, &state);
 
-	ret = pwm_apply_state(bl->pwm, &state);
+	ret = pwm_apply_might_sleep(bl->pwm, &state);
 	if (ret) {
 		dev_err(&pdev->dev, "failed to apply initial PWM state: %d\n",
 			ret);

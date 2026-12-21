@@ -6,6 +6,7 @@
 #include <linux/component.h>
 #include <linux/module.h>
 #include <linux/of_address.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_irq.h>
 #include <linux/of_graph.h>
@@ -672,7 +673,7 @@ static int sprd_dsi_connector_get_modes(struct drm_connector *connector)
 
 static enum drm_mode_status
 sprd_dsi_connector_mode_valid(struct drm_connector *connector,
-			 struct drm_display_mode *mode)
+			 const struct drm_display_mode *mode)
 {
 	struct sprd_dsi *dsi = connector_to_dsi(connector);
 	struct drm_display_mode *pmode;
@@ -1236,7 +1237,7 @@ static int sprd_dsi_probe(struct platform_device *pdev)
 	return component_add(&pdev->dev, &dsi_component_ops);
 }
 
-static int sprd_dsi_remove(struct platform_device *pdev)
+static void sprd_dsi_remove(struct platform_device *pdev)
 {
 	struct sprd_dsi *dsi = platform_get_drvdata(pdev);
 
@@ -1244,8 +1245,6 @@ static int sprd_dsi_remove(struct platform_device *pdev)
 
 	if (dsi)
 		sprd_dsi_sysfs_deinit(&dsi->dev);
-
-	return 0;
 }
 
 struct platform_driver sprd_dsi_driver = {

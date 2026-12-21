@@ -31,6 +31,7 @@
 #include <linux/gpio.h>
 #include <linux/kthread.h>
 #include <linux/interrupt.h>
+#include <linux/of.h>
 #include <linux/regulator/consumer.h>
 #include <uapi/linux/sched/types.h>
 #include "omnivision_tcm_core.h"
@@ -4559,7 +4560,7 @@ err_alloc_mem:
 	return retval;
 }
 
-static int ovt_tcm_remove(struct platform_device *pdev)
+static void ovt_tcm_remove(struct platform_device *pdev)
 {
 	int idx;
 	struct ovt_tcm_module_handler *mod_handler;
@@ -4666,15 +4667,11 @@ static int ovt_tcm_remove(struct platform_device *pdev)
 	RELEASE_BUFFER(tcm_hcd->in);
 
 	kfree(tcm_hcd);
-
-	return 0;
 }
 
 static void ovt_tcm_shutdown(struct platform_device *pdev)
 {
-	int retval;
-
-	retval = ovt_tcm_remove(pdev);
+	ovt_tcm_remove(pdev);
 }
 
 #ifdef CONFIG_PM

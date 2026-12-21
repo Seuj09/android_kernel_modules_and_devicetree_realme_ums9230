@@ -41,8 +41,10 @@ module_param(kbase_page_migration_enabled, int, 0444);
 MODULE_PARM_DESC(kbase_page_migration_enabled,
 		 "Explicitly enable or disable page migration with 1 or 0 respectively.");
 
+#if (KERNEL_VERSION(6, 17, 0) > LINUX_VERSION_CODE)
 #if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
 static const struct movable_operations movable_ops;
+#endif
 #endif
 
 bool kbase_is_page_migration_enabled(void)
@@ -50,6 +52,49 @@ bool kbase_is_page_migration_enabled(void)
 	return static_branch_unlikely(&page_migration_static_key);
 }
 KBASE_EXPORT_TEST_API(kbase_is_page_migration_enabled);
+
+#if (KERNEL_VERSION(6, 17, 0) <= LINUX_VERSION_CODE)
+bool kbase_alloc_page_metadata(struct kbase_device *kbdev, struct page *p, dma_addr_t dma_addr,
+			       u8 group_id)
+{
+	CSTD_UNUSED(kbdev);
+	CSTD_UNUSED(p);
+	CSTD_UNUSED(dma_addr);
+	CSTD_UNUSED(group_id);
+	return false;
+}
+
+void kbase_free_page_later(struct kbase_device *kbdev, struct page *p)
+{
+	CSTD_UNUSED(kbdev);
+	CSTD_UNUSED(p);
+}
+
+void kbase_mem_migrate_init(struct kbase_device *kbdev)
+{
+	struct kbase_mem_migrate *mem_migrate = &kbdev->mem_migrate;
+
+	/* Linux 6.17+ removed __SetPageMovable()/__ClearPageMovable() and
+	 * restricted movable_operations to PGTY_offline and PGTY_zsmalloc.
+	 * Keep page migration disabled cleanly.
+	 */
+	if (kbase_page_migration_enabled > 0)
+		dev_info(kbdev->dev,
+			 "Page migration is not supported on Linux >= 6.17; keeping disabled.");
+
+	spin_lock_init(&mem_migrate->free_pages_lock);
+	INIT_LIST_HEAD(&mem_migrate->free_pages_list);
+	mem_migrate->free_pages_workq = NULL;
+}
+
+void kbase_mem_migrate_term(struct kbase_device *kbdev)
+{
+	struct kbase_mem_migrate *mem_migrate = &kbdev->mem_migrate;
+
+	if (mem_migrate->free_pages_workq)
+		destroy_workqueue(mem_migrate->free_pages_workq);
+}
+#else /* KERNEL_VERSION(6, 17, 0) <= LINUX_VERSION_CODE */
 
 bool kbase_alloc_page_metadata(struct kbase_device *kbdev, struct page *p, dma_addr_t dma_addr,
 			       u8 group_id)
@@ -694,4 +739,5 @@ void kbase_mem_migrate_term(struct kbase_device *kbdev)
 	iput(mem_migrate->inode);
 #endif
 }
+#endif /* KERNEL_VERSION(6, 17, 0) <= LINUX_VERSION_CODE */
 

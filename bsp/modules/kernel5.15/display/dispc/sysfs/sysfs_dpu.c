@@ -370,7 +370,7 @@ static ssize_t disable_flip_show(struct device *dev,
 static DEVICE_ATTR_RO(disable_flip);
 
 static ssize_t enhance_mode_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -390,7 +390,7 @@ static ssize_t enhance_mode_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_WO(enhance_mode, 4);
 
 static ssize_t panel_oled_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -415,7 +415,7 @@ static ssize_t panel_oled_read(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RO(panel_oled, 4);
 
 static ssize_t cabc_hist_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -442,7 +442,7 @@ static ssize_t cabc_hist_read(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RO(cabc_hist, 128);
 
 static ssize_t cabc_hist_v2_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -469,7 +469,7 @@ static ssize_t cabc_hist_v2_read(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RO(cabc_hist_v2, 256);
 
 static ssize_t cabc_cur_bl_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -495,7 +495,7 @@ static ssize_t cabc_cur_bl_read(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RO(cabc_cur_bl, 4);
 
 static ssize_t vsync_count_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -523,7 +523,7 @@ static ssize_t vsync_count_read(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RO(vsync_count, 4);
 
 static ssize_t frame_no_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -548,7 +548,7 @@ static ssize_t frame_no_read(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RO(frame_no, 4);
 
 static ssize_t cabc_param_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -575,7 +575,7 @@ static ssize_t cabc_param_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t cabc_param_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -598,7 +598,7 @@ static ssize_t cabc_param_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(cabc_param, 292);
 
 static ssize_t cabc_run_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -619,7 +619,7 @@ static ssize_t cabc_run_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_WO(cabc_run, 4);
 
 static ssize_t cabc_state_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -643,7 +643,7 @@ static ssize_t cabc_state_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t cabc_state_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -999,7 +999,7 @@ static ssize_t frame_count_show(struct device *dev,
 static DEVICE_ATTR_RO(frame_count);
 
 static ssize_t dpu_utest_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1085,7 +1085,7 @@ static struct attribute *dpu_attrs[] = {
 	NULL,
 };
 
-static struct bin_attribute *dpu_bin_attrs[] = {
+static const struct bin_attribute *const dpu_bin_attrs[] = {
 	&bin_attr_dpu_utest,
 	NULL,
 };
@@ -1096,7 +1096,7 @@ static const struct attribute_group dpu_group = {
 };
 
 static ssize_t ltm_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1122,7 +1122,7 @@ static ssize_t ltm_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t ltm_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1151,7 +1151,7 @@ static ssize_t ltm_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(ltm, 48);
 
 static ssize_t gamma_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1177,7 +1177,7 @@ static ssize_t gamma_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t gamma_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1231,7 +1231,7 @@ static ssize_t slp_lut_show(struct device *dev,
 static DEVICE_ATTR_RO(slp_lut);
 
 static ssize_t slp_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1257,7 +1257,7 @@ static ssize_t slp_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t slp_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1280,7 +1280,7 @@ static ssize_t slp_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(slp, 48);
 
 static ssize_t cm_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1306,7 +1306,7 @@ static ssize_t cm_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t cm_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1335,7 +1335,7 @@ static ssize_t cm_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(cm, 24);
 
 static ssize_t epf_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1361,7 +1361,7 @@ static ssize_t epf_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t epf_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1384,7 +1384,7 @@ static ssize_t epf_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(epf, 14);
 
 static ssize_t ud_read(struct file *fp, struct kobject *kobj,
-		struct bin_attribute *attr, char *buf,
+		const struct bin_attribute *attr, char *buf,
 		loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1410,7 +1410,7 @@ static ssize_t ud_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t ud_write(struct file *fp, struct kobject *kobj,
-		struct bin_attribute *attr, char *buf,
+		const struct bin_attribute *attr, char *buf,
 		loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1433,7 +1433,7 @@ static ssize_t ud_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(ud, 12);
 
 static ssize_t hsv_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1459,7 +1459,7 @@ static ssize_t hsv_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t hsv_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1528,7 +1528,7 @@ static ssize_t scl_store(struct device *dev,
 static DEVICE_ATTR_RW(scl);
 
 static ssize_t lut3d_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1554,7 +1554,7 @@ static ssize_t lut3d_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t lut3d_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1577,7 +1577,7 @@ static ssize_t lut3d_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(lut3d, 2916);
 
 static ssize_t enable_read(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1605,7 +1605,7 @@ static ssize_t enable_read(struct file *fp, struct kobject *kobj,
 }
 
 static ssize_t enable_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1628,7 +1628,7 @@ static ssize_t enable_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_RW(enable, 4);
 
 static ssize_t disable_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1651,7 +1651,7 @@ static ssize_t disable_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_WO(disable, 4);
 
 static ssize_t luts_print_write(struct file *fp, struct kobject *kobj,
-		struct bin_attribute *attr, char *buf,
+		const struct bin_attribute *attr, char *buf,
 		loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1680,7 +1680,7 @@ static ssize_t luts_print_write(struct file *fp, struct kobject *kobj,
 static BIN_ATTR_WO(luts_print, 4);
 
 static ssize_t update_luts_write(struct file *fp, struct kobject *kobj,
-			struct bin_attribute *attr, char *buf,
+			const struct bin_attribute *attr, char *buf,
 			loff_t off, size_t count)
 {
 	struct device *dev = container_of(kobj, struct device, kobj);
@@ -1711,7 +1711,7 @@ static struct attribute *pq_ascii_attrs[] = {
 	&dev_attr_slp_lut.attr,
 	NULL,
 };
-static struct bin_attribute *pq_bin_attrs[] = {
+static const struct bin_attribute *const pq_bin_attrs[] = {
 	&bin_attr_ltm,
 	&bin_attr_gamma,
 	&bin_attr_slp,

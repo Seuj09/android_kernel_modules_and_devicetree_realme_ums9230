@@ -118,7 +118,11 @@ struct gpu_dvfs_context {
 	u32 gpu_binning;
 };
 
+#if (KERNEL_VERSION(6, 4, 0) <= LINUX_VERSION_CODE)
+DEFINE_SEMAPHORE(gpu_dfs_sem, 1);
+#else
 DEFINE_SEMAPHORE(gpu_dfs_sem);
+#endif
 static struct gpu_dvfs_context gpu_dvfs_ctx=
 {
 	.gpu_clock_on=0,

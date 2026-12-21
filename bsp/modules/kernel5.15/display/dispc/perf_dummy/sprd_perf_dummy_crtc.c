@@ -360,9 +360,8 @@ static int sprd_perf_dummy_crtc_probe(struct platform_device *pdev)
 	if (!dummy)
 		return -ENOMEM;
 
-	hrtimer_init(&dummy->vsync_timer, CLOCK_MONOTONIC,
-		     HRTIMER_MODE_REL);
-	dummy->vsync_timer.function = vsync_timer_func;
+	hrtimer_setup(&dummy->vsync_timer, vsync_timer_func, CLOCK_MONOTONIC,
+		      HRTIMER_MODE_REL);
 	dummy->vsync_timegap = VSYNC_GAP_60HZ;
 
 	sprd_perf_dummy_crtc_device_create(dummy, &pdev->dev);
@@ -374,10 +373,9 @@ static int sprd_perf_dummy_crtc_probe(struct platform_device *pdev)
 	return component_add(&pdev->dev, &dummy_component_ops);
 }
 
-static int sprd_perf_dummy_crtc_remove(struct platform_device *pdev)
+static void sprd_perf_dummy_crtc_remove(struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &dummy_component_ops);
-	return 0;
 }
 
 static const struct of_device_id sprd_perf_dummy_crtc_match_table[] = {

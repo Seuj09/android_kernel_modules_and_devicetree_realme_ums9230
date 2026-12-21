@@ -462,10 +462,9 @@ static int sprd_swdispc_probe(struct platform_device *pdev)
 	return component_add(&pdev->dev, &swdispc_component_ops);
 }
 
-static int sprd_swdispc_remove(struct platform_device *pdev)
+static void sprd_swdispc_remove(struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &swdispc_component_ops);
-	return 0;
 }
 
 struct platform_driver sprd_spi_swdispc_driver = {

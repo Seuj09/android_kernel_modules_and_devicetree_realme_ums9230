@@ -21,7 +21,6 @@
 #include "gsp_workqueue.h"
 #include <uapi/linux/sched/types.h>
 #include <linux/smp.h>
-#include <trace/events/power.h>
 
 int gsp_core_verify(struct gsp_core *core)
 {
@@ -314,8 +313,6 @@ void gsp_core_work(struct gsp_core *core)
 	bool ret = false;
 	struct gsp_workqueue *wq = NULL;
 
-	trace_clock_set_rate("gsp_trace", 0, raw_smp_processor_id());
-
 	if (gsp_core_verify(core)) {
 		GSP_ERR("core work params error\n");
 		return;
@@ -352,7 +349,7 @@ void gsp_core_stop_timer(struct gsp_core *core)
 		return;
 	}
 
-	del_timer(&core->timer);
+	timer_delete(&core->timer);
 }
 
 void gsp_core_dump(struct gsp_core *core)
@@ -374,8 +371,6 @@ void gsp_core_trigger(struct kthread_work *work)
 	struct gsp_kcfg *kcfg = NULL;
 	struct gsp_interface *interface = NULL;
 	struct gsp_dev *gsp = NULL;
-
-	trace_clock_set_rate("gsp_trace", 1, raw_smp_processor_id());
 
 	core = container_of(work, struct gsp_core, trigger);
 	if (gsp_core_verify(core)) {
@@ -454,7 +449,6 @@ void gsp_core_trigger(struct kthread_work *work)
 		break;
 	case GSP_NO_ERR:
 	default:
-		trace_clock_set_rate("gsp_trace", 2, raw_smp_processor_id());
 		gsp_core_start_timer(core);
 		break;
 	}
@@ -472,8 +466,6 @@ void gsp_core_release(struct kthread_work *work)
 	struct gsp_kcfg *kcfg = NULL;
 	struct gsp_interface *interface = NULL;
 	struct gsp_dev *gsp = NULL;
-
-	trace_clock_set_rate("gsp_trace", 3, raw_smp_processor_id());
 
 	core = container_of(work, struct gsp_core, release);
 	if (gsp_core_verify(core)) {
@@ -549,7 +541,6 @@ void gsp_core_release(struct kthread_work *work)
 		return;
 	}
 
-	trace_clock_set_rate("gsp_trace", 4, raw_smp_processor_id());
 	gsp_core_state_set(core, CORE_STATE_TRIGGER);
 	success = kthread_queue_work(&core->kworker, &core->trigger);
 	if (success == false)
@@ -841,7 +832,7 @@ struct gsp_core *gsp_core_select(struct gsp_dev *gsp)
 
 void gsp_core_hang_handler(struct timer_list *time)
 {
-	struct gsp_core *core = from_timer(core, time, timer);
+	struct gsp_core *core = timer_container_of(core, time, timer);
 
 	gsp_core_state_set(core, CORE_STATE_HW_HANG_ERR);
 	kthread_queue_work(&core->kworker, &core->recover);
@@ -887,7 +878,6 @@ int gsp_core_init(struct gsp_core *core)
 {
 	int ret = -1;
 	struct task_struct *task = NULL;
-	struct sched_param param = { .sched_priority = MAX_RT_PRIO - 1 };
 
 	if (IS_ERR_OR_NULL(core)) {
 		GSP_ERR("core init params error\n");
@@ -958,7 +948,7 @@ int gsp_core_init(struct gsp_core *core)
 	 */
 	if (core->rt) {
 		GSP_INFO("run core kthread with realtime priority\n");
-		sched_setscheduler(core->work_thread, SCHED_FIFO, &param);
+		sched_set_fifo(core->work_thread);
 	}
 
 	sema_init(&core->gsp_hdr_lock, 1);

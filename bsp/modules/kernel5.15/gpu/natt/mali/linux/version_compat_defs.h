@@ -25,6 +25,7 @@
 #include <linux/version.h>
 #include <linux/highmem.h>
 #include <linux/timer.h>
+#include <linux/hrtimer.h>
 #include <linux/iopoll.h>
 
 #if (KERNEL_VERSION(4, 4, 267) < LINUX_VERSION_CODE)
@@ -106,6 +107,48 @@ static inline void kbase_timer_setup(struct timer_list *timer,
 	setup_timer(timer, (void (*)(unsigned long))callback, (unsigned long)timer);
 #else
 	timer_setup(timer, callback, 0);
+#endif
+}
+
+static inline int kbase_timer_delete(struct timer_list *timer)
+{
+#if KERNEL_VERSION(6, 2, 0) <= LINUX_VERSION_CODE
+	return timer_delete(timer);
+#else
+	return del_timer(timer);
+#endif
+}
+
+static inline int kbase_timer_delete_sync(struct timer_list *timer)
+{
+#if KERNEL_VERSION(6, 2, 0) <= LINUX_VERSION_CODE
+	return timer_delete_sync(timer);
+#else
+	return del_timer_sync(timer);
+#endif
+}
+
+static inline void kbase_hrtimer_setup(struct hrtimer *timer,
+				       enum hrtimer_restart (*function)(struct hrtimer *),
+				       clockid_t clock_id, enum hrtimer_mode mode)
+{
+#if KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE
+	hrtimer_setup(timer, function, clock_id, mode);
+#else
+	hrtimer_init(timer, clock_id, mode);
+	timer->function = function;
+#endif
+}
+
+static inline void kbase_hrtimer_setup_on_stack(struct hrtimer *timer,
+						enum hrtimer_restart (*function)(struct hrtimer *),
+						clockid_t clock_id, enum hrtimer_mode mode)
+{
+#if KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE
+	hrtimer_setup_on_stack(timer, function, clock_id, mode);
+#else
+	hrtimer_init_on_stack(timer, clock_id, mode);
+	timer->function = function;
 #endif
 }
 

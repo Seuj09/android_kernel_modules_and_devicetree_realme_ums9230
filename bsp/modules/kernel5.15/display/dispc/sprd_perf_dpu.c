@@ -898,10 +898,9 @@ static int sprd_perf_dpu_probe(struct platform_device *pdev)
 	return component_add(dev, &dpu_component_ops);
 }
 
-static int sprd_perf_dpu_remove(struct platform_device *pdev)
+static void sprd_perf_dpu_remove(struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &dpu_component_ops);
-	return 0;
 }
 
 struct platform_driver sprd_perf_dpu_driver = {

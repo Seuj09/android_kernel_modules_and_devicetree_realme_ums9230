@@ -31,6 +31,7 @@
 
 #include <linux/cdev.h>
 #include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/uaccess.h>
 #include "omnivision_tcm_core.h"
 
@@ -487,7 +488,7 @@ static int device_release(struct inode *inp, struct file *filp)
 	return 0;
 }
 
-static char *device_devnode(struct device *dev, umode_t *mode)
+static char *device_devnode(const struct device *dev, umode_t *mode)
 {
 	if (!mode)
 		return NULL;
@@ -505,7 +506,7 @@ static int device_create_class(void)
 	if (device_hcd->class != NULL)
 		return 0;
 
-	device_hcd->class = class_create(THIS_MODULE, PLATFORM_DRIVER_NAME);
+	device_hcd->class = class_create(PLATFORM_DRIVER_NAME);
 
 	if (IS_ERR(device_hcd->class)) {
 		LOGE(tcm_hcd->pdev->dev.parent,
@@ -607,16 +608,20 @@ static int device_init(struct ovt_tcm_hcd *tcm_hcd)
 	}
 
 	if (bdata->irq_gpio >= 0) {
-		retval = gpio_export(bdata->irq_gpio, false);
-		if (retval < 0) {
-			LOGE(tcm_hcd->pdev->dev.parent,
-					"Failed to export GPIO\n");
-		} else {
-			retval = gpio_export_link(&tcm_hcd->pdev->dev,
-					"attn", bdata->irq_gpio);
+		struct gpio_desc *desc = gpio_to_desc(bdata->irq_gpio);
+
+		if (desc) {
+			retval = gpiod_export(desc, false);
 			if (retval < 0) {
 				LOGE(tcm_hcd->pdev->dev.parent,
-						"Failed to export GPIO link\n");
+						"Failed to export GPIO\n");
+			} else {
+				retval = gpiod_export_link(&tcm_hcd->pdev->dev,
+						"attn", desc);
+				if (retval < 0) {
+					LOGE(tcm_hcd->pdev->dev.parent,
+							"Failed to export GPIO link\n");
+				}
 			}
 		}
 	}

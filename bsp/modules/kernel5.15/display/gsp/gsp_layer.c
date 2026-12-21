@@ -196,7 +196,7 @@ void gsp_layer_dmabuf_unmap(struct gsp_layer *layer)
 	map = gsp_layer_to_buf_map(layer);
 
 	if (map->table) {
-		dma_buf_unmap_attachment(map->attachment, map->table, map->dir);
+		dma_buf_unmap_attachment_unlocked(map->attachment, map->table, map->dir);
 		map->table = NULL;
 	}
 
@@ -234,7 +234,7 @@ int gsp_layer_dmabuf_map(struct gsp_layer *layer, struct device *dev)
 
 	map->dir = dir;
 
-	table = dma_buf_map_attachment(attachment, dir);
+	table = dma_buf_map_attachment_unlocked(attachment, dir);
 	if (IS_ERR_OR_NULL(table)) {
 		GSP_ERR("dma buffer map attachment failed\n");
 		goto done;

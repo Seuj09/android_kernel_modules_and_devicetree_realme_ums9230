@@ -38,7 +38,6 @@
 
 #define DRIVER_NAME	"sprd"
 #define DRIVER_DESC	"Spreadtrum SoCs' DRM Driver"
-#define DRIVER_DATE	"20200201"
 #define DRIVER_MAJOR	1
 #define DRIVER_MINOR	0
 
@@ -322,8 +321,9 @@ static const struct file_operations sprd_drm_fops = {
 #endif
 	.poll		= drm_poll,
 	.read		= drm_read,
-	.llseek		= no_llseek,
+	.llseek		= noop_llseek,
 	.mmap		= sprd_gem_mmap,
+	.fop_flags	= FOP_UNSIGNED_OFFSET,
 };
 
 static struct drm_driver sprd_drm_drv = {
@@ -340,7 +340,6 @@ static struct drm_driver sprd_drm_drv = {
 
 	.name			= DRIVER_NAME,
 	.desc			= DRIVER_DESC,
-	.date			= DRIVER_DATE,
 	.major			= DRIVER_MAJOR,
 	.minor			= DRIVER_MINOR,
 };
@@ -349,7 +348,6 @@ static int sprd_drm_bind(struct device *dev)
 {
 	struct drm_device *drm;
 	struct sprd_drm *sprd;
-	struct sched_param param = { .sched_priority = MAX_RT_PRIO - 1 };
 	int err;
 
 	DRM_INFO("%s()\n", __func__);
@@ -410,7 +408,7 @@ static int sprd_drm_bind(struct device *dev)
 	kthread_init_worker(&sprd->post_worker);
 	sprd->post_thread = kthread_run(kthread_worker_fn,
 			&sprd->post_worker, "sprd-drm");
-	sched_setscheduler(sprd->post_thread, SCHED_FIFO, &param);
+	sched_set_fifo(sprd->post_thread);
 	kthread_init_work(&sprd->post_work, sprd_commit_work);
 
 	return 0;
@@ -659,10 +657,9 @@ static int sprd_drm_probe(struct platform_device *pdev)
 	return sprd_drm_component_probe(&pdev->dev, &drm_component_ops);
 }
 
-static int sprd_drm_remove(struct platform_device *pdev)
+static void sprd_drm_remove(struct platform_device *pdev)
 {
 	component_master_del(&pdev->dev, &drm_component_ops);
-	return 0;
 }
 
 static void sprd_drm_shutdown(struct platform_device *pdev)
@@ -909,3 +906,4 @@ MODULE_AUTHOR("Leon He <leon.he@unisoc.com>");
 MODULE_AUTHOR("Kevin Tang <kevin.tang@unisoc.com>");
 MODULE_DESCRIPTION("Unisoc DRM KMS Master Driver");
 MODULE_LICENSE("GPL v2");
+MODULE_IMPORT_NS("DMA_BUF");

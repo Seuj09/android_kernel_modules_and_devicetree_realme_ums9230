@@ -6,6 +6,7 @@
 #include <linux/component.h>
 #include <linux/module.h>
 #include <linux/of_address.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_irq.h>
 #include <linux/of_graph.h>
@@ -130,7 +131,7 @@ static int sprd_spi_connector_get_modes(struct drm_connector *connector)
 
 static enum drm_mode_status
 sprd_spi_connector_mode_valid(struct drm_connector *connector,
-			 struct drm_display_mode *mode)
+			 const struct drm_display_mode *mode)
 {
 	DRM_INFO("%s() mode: "DRM_MODE_FMT"\n", __func__, DRM_MODE_ARG(mode));
 
@@ -350,11 +351,9 @@ static int sprd_spi_probe(struct platform_device *pdev)
 	return component_add(&pdev->dev, &spi_component_ops);
 }
 
-static int sprd_spi_remove(struct platform_device *pdev)
+static void sprd_spi_remove(struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &spi_component_ops);
-
-	return 0;
 }
 
 static const struct of_device_id spi_match_table[] = {

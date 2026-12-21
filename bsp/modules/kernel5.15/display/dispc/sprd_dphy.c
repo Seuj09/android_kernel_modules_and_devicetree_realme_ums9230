@@ -393,14 +393,12 @@ static int sprd_dphy_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int sprd_dphy_remove(struct platform_device *pdev)
+static void sprd_dphy_remove(struct platform_device *pdev)
 {
 	struct sprd_dphy *dphy = platform_get_drvdata(pdev);
 
 	if (dphy)
 		sprd_dphy_sysfs_deinit(&dphy->dev);
-
-	return 0;
 }
 
 struct platform_driver sprd_dphy_driver = {

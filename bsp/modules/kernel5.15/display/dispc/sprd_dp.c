@@ -7,6 +7,7 @@
 #include <linux/extcon.h>
 #include <linux/module.h>
 #include <linux/of_address.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_irq.h>
 #include <linux/of_graph.h>
@@ -729,11 +730,9 @@ static int sprd_dp_probe(struct platform_device *pdev)
 	return component_add(&pdev->dev, &dp_component_ops);
 }
 
-static int sprd_dp_remove(struct platform_device *pdev)
+static void sprd_dp_remove(struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &dp_component_ops);
-
-	return 0;
 }
 
 struct platform_driver sprd_dp_driver = {

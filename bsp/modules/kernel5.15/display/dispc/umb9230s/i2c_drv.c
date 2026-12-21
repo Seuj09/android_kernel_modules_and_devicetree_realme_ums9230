@@ -690,11 +690,9 @@ static int umb9230s_i2c_probe(struct platform_device *pdev)
 }
 
 
-static int umb9230s_i2c_remove(struct platform_device *pdev)
+static void umb9230s_i2c_remove(struct platform_device *pdev)
 {
 	clk_disable_unprepare(i2c_dev->clk);
-
-	return 0;
 }
 
 

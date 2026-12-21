@@ -24,7 +24,10 @@
 #include <mali_kbase_config_defaults.h>
 #include <backend/gpu/mali_kbase_pm_internal.h>
 #include <linux/smp.h>
+#include <linux/version.h>
+#if (KERNEL_VERSION(6, 16, 0) > LINUX_VERSION_CODE)
 #include <trace/events/power.h>
+#endif
 
 #include <linux/of.h>
 #include <linux/clk.h>
@@ -153,8 +156,10 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 	unsigned int i;
 	int err;
 	u64 core_mask;
+#if (KERNEL_VERSION(6, 16, 0) > LINUX_VERSION_CODE)
 	struct kbasep_pm_metrics diff;
 	unsigned long total_time = 0, busy_time;
+#endif
 
 #ifdef CONFIG_MALI_BOOST
 	//boost gpu frequency
@@ -169,6 +174,7 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 	opp = devfreq_recommended_opp(dev, &nominal_freq, flags);
 	voltage = dev_pm_opp_get_voltage(opp);
 
+#if (KERNEL_VERSION(6, 16, 0) > LINUX_VERSION_CODE)
 	//get total time and busy time
 #if defined(CONFIG_PM_DEVFREQ) || defined(CONFIG_MALI_MIDGARD_DVFS)
 	kbase_pm_get_dvfs_metrics(kbdev, &kbdev->last_frequtil_metrics, &diff);
@@ -184,6 +190,7 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 		trace_clock_set_rate("unisoc-gpu-freq", nominal_freq, raw_smp_processor_id());
 		trace_clock_set_rate("unisoc-gpu-utilization", busy_time*100/total_time, raw_smp_processor_id());
 	//}
+#endif /* KERNEL_VERSION(6, 16, 0) > LINUX_VERSION_CODE */
 
 #if KERNEL_VERSION(4, 11, 0) > LINUX_VERSION_CODE
 	rcu_read_unlock();

@@ -7,6 +7,7 @@
 #include <linux/component.h>
 #include <linux/list.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
@@ -466,7 +467,7 @@ static int gsp_dev_alloc(struct device *dev, struct gsp_dev **gsp)
 		GSP_DEV_ERR(dev, "read name failed\n");
 		return ret;
 	}
-	strlcpy((*gsp)->name, name, sizeof((*gsp)->name));
+	strscpy((*gsp)->name, name, sizeof((*gsp)->name));
 	GSP_DEV_INFO(dev, "gsp device name: %s\n", (*gsp)->name);
 
 	ret = of_property_read_u32(np, "io-cnt", &cnt);
@@ -1045,7 +1046,7 @@ exit:
 }
 #endif
 
-static int gsp_dev_remove(struct platform_device *pdev)
+static void gsp_dev_remove(struct platform_device *pdev)
 {
 	struct gsp_dev *gsp = NULL;
 
@@ -1053,13 +1054,11 @@ static int gsp_dev_remove(struct platform_device *pdev)
 	gsp = platform_get_drvdata(pdev);
 	if (gsp_dev_verify(gsp)) {
 		GSP_ERR("get a error gsp device\n");
-		return -EINVAL;
+		return;
 	}
 
 	gsp_miscdev_deregister(gsp);
 	gsp_dev_free_and_deinit(gsp);
-
-	return 0;
 }
 
 #if defined(CONFIG_PM_SLEEP) || defined(CONFIG_PM)
@@ -1271,4 +1270,4 @@ MODULE_AUTHOR("yintian.tao <yintian.tao@spreadtrum.com>");
 MODULE_AUTHOR("Chen He <chen.he@unisoc.com>");
 MODULE_DESCRIPTION("SPRD DRM GSP Driver");
 MODULE_LICENSE("GPL v2");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

@@ -1069,7 +1069,7 @@ static int umb9230s_probe(struct platform_device *pdev)
     return ret;
 }
 
-static int umb9230s_remove(struct platform_device *pdev)
+static void umb9230s_remove(struct platform_device *pdev)
 {
     struct umb9230s_device *umb9230s;
 
@@ -1087,8 +1087,6 @@ static int umb9230s_remove(struct platform_device *pdev)
         umb9230s_sysfs_deinit(&umb9230s->dev);
         intr_irq_free(umb9230s);
     }
-
-    return 0;
 }
 
 struct platform_driver sprd_umb9230s_driver = {

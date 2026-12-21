@@ -93,9 +93,9 @@ static int parse_dt(struct device *dev, struct ovt_tcm_board_data *bdata)
 #endif
 	prop = of_find_property(np, "omnivision,irq-gpio", NULL);
 	if (prop && prop->length) {
-		bdata->irq_gpio = of_get_named_gpio_flags(np,
-				"omnivision,irq-gpio", 0,
-				(enum of_gpio_flags *)&bdata->irq_flags);
+		bdata->irq_gpio = of_get_named_gpio(np,
+				"omnivision,irq-gpio", 0);
+		bdata->irq_flags = 0;
 	} else {
 		bdata->irq_gpio = -1;
 	}
@@ -120,8 +120,8 @@ static int parse_dt(struct device *dev, struct ovt_tcm_board_data *bdata)
 
 	prop = of_find_property(np, "omnivision,power-gpio", NULL);
 	if (prop && prop->length) {
-		bdata->power_gpio = of_get_named_gpio_flags(np,
-				"omnivision,power-gpio", 0, NULL);
+		bdata->power_gpio = of_get_named_gpio(np,
+				"omnivision,power-gpio", 0);
 	} else {
 		bdata->power_gpio = -1;
 	}
@@ -158,8 +158,8 @@ static int parse_dt(struct device *dev, struct ovt_tcm_board_data *bdata)
 
 	prop = of_find_property(np, "omnivision,reset-gpio", NULL);
 	if (prop && prop->length) {
-		bdata->reset_gpio = of_get_named_gpio_flags(np,
-				"omnivision,reset-gpio", 0, NULL);
+		bdata->reset_gpio = of_get_named_gpio(np,
+				"omnivision,reset-gpio", 0);
 	} else {
 		bdata->reset_gpio = -1;
 	}
@@ -211,8 +211,8 @@ static int parse_dt(struct device *dev, struct ovt_tcm_board_data *bdata)
 
 	prop = of_find_property(np, "omnivision,tpio-reset-gpio", NULL);
 	if (prop && prop->length) {
-		bdata->tpio_reset_gpio = of_get_named_gpio_flags(np,
-				"omnivision,tpio-reset-gpio", 0, NULL);
+		bdata->tpio_reset_gpio = of_get_named_gpio(np,
+				"omnivision,tpio-reset-gpio", 0);
 	} else {
 		bdata->tpio_reset_gpio = -1;
 	}
@@ -602,7 +602,7 @@ static int ovt_tcm_spi_probe(struct spi_device *spi)
 {
 	int retval;
 	LOGN(&spi->dev, "omnivision ovt_tcm_spi_probe start.\n");
-	if (spi->master->flags & SPI_MASTER_HALF_DUPLEX) {
+	if (spi->controller->flags & SPI_CONTROLLER_HALF_DUPLEX) {
 		LOGE(&spi->dev,
 				"Full duplex not supported by host\n");
 		return -EIO;

@@ -74,7 +74,7 @@ static void int_cnt_timer_init(struct dpu_context *ctx)
 
 static void int_cnt_timer_exit(struct dpu_context *ctx)
 {
-	del_timer_sync(&ctx->int_cnt_timer);
+	timer_delete_sync(&ctx->int_cnt_timer);
 	memset(&ctx->int_cnt, 0, sizeof(struct dpu_int_cnt));
 }
 
@@ -1062,7 +1062,7 @@ static int sprd_dpu_probe(struct platform_device *pdev)
 	return component_add(dev, &dpu_component_ops);
 }
 
-static int sprd_dpu_remove(struct platform_device *pdev)
+static void sprd_dpu_remove(struct platform_device *pdev)
 {
 	struct sprd_dpu *dpu = platform_get_drvdata(pdev);
 
@@ -1070,7 +1070,6 @@ static int sprd_dpu_remove(struct platform_device *pdev)
 		sprd_dpu_sysfs_deinit(&dpu->dev);
 
 	component_del(&pdev->dev, &dpu_component_ops);
-	return 0;
 }
 
 struct platform_driver sprd_dpu_driver = {

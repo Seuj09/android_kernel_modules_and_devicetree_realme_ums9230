@@ -664,8 +664,8 @@ static void dmabuf_carvebuffer_add(struct carveout_device *dev, struct carveout_
 #endif
 
 static struct dma_buf *carveout_heap_do_allocate(struct dma_heap *heap, unsigned long len,
-								unsigned long fd_flags,
-								unsigned long heap_flags,
+								u32 fd_flags,
+								u64 heap_flags,
 								bool uncached)
 {
 	struct carveout_heap_buffer *buffer;
@@ -762,8 +762,8 @@ err_free:
 
 static struct dma_buf *carveout_heap_allocate(struct dma_heap *heap,
 					    unsigned long len,
-					    unsigned long fd_flags,
-					    unsigned long heap_flags)
+					    u32 fd_flags,
+					    u64 heap_flags)
 {
 	return carveout_heap_do_allocate(heap, len, fd_flags, heap_flags, false);
 }
@@ -774,8 +774,8 @@ static const struct dma_heap_ops carveout_heap_ops = {
 
 static struct dma_buf *carveout_uncached_heap_allocate(struct dma_heap *heap,
 												unsigned long len,
-												unsigned long fd_flags,
-												unsigned long heap_flags)
+												u32 fd_flags,
+												u64 heap_flags)
 {
 	return carveout_heap_do_allocate(heap, len, fd_flags, heap_flags, true);
 }
@@ -783,8 +783,8 @@ static struct dma_buf *carveout_uncached_heap_allocate(struct dma_heap *heap,
 /* Dummy function to be used until we can call coerce_mask_and_coherent */
 static struct dma_buf *carveout_uncached_heap_not_initialized(struct dma_heap *heap,
 							    unsigned long len,
-							    unsigned long fd_flags,
-							    unsigned long heap_flags)
+							    u32 fd_flags,
+							    u64 heap_flags)
 {
 	return ERR_PTR(-EBUSY);
 }
@@ -1063,7 +1063,7 @@ int sprd_dmabuf_map_kernel(struct dma_buf *dmabuf, struct iosys_map *map)
 		return -EINVAL;
 
 	dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
-	ret = dma_buf_vmap(dmabuf, map);
+	ret = dma_buf_vmap_unlocked(dmabuf, map);
 
 	return ret;
 }
@@ -1074,7 +1074,7 @@ int sprd_dmabuf_unmap_kernel(struct dma_buf *dmabuf, struct iosys_map *map)
 	if (!dmabuf)
 		return -EINVAL;
 
-	dma_buf_vunmap(dmabuf, map);
+	dma_buf_vunmap_unlocked(dmabuf, map);
 	dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 
 	return 0;
@@ -1702,5 +1702,6 @@ static struct platform_driver sprd_dmabuf_driver = {
 
 module_platform_driver(sprd_dmabuf_driver);
 MODULE_LICENSE("GPL v2");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS("DMA_BUF_HEAP");
 MODULE_DESCRIPTION("Unisoc DMABUF Driver");
