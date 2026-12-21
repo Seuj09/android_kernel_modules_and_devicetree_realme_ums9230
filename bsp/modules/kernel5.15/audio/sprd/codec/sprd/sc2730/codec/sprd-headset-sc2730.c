@@ -18,8 +18,10 @@
 #include <linux/module.h>
 #include <linux/notifier.h>
 #ifdef CONFIG_OF
+#include <dt-bindings/gpio/gpio.h>
 #include <linux/of_device.h>
 #include <linux/of_gpio.h>
+#include <linux/of_platform.h>
 #endif
 #include <linux/regulator/consumer.h>
 #include <linux/sched.h>
@@ -2948,7 +2950,7 @@ static int sprd_headset_parse(struct snd_soc_card *card)
 {
 	struct platform_device *pdev, *h_pdev;
 	struct device_node *hdst_np;
-	enum of_gpio_flags flags;
+	struct of_phandle_args args;
 	struct sprd_card_data *priv;
 	struct device_node *node;
 	int ret = 0;
@@ -2967,17 +2969,29 @@ static int sprd_headset_parse(struct snd_soc_card *card)
 		return ret;
 	}
 
-	priv->gpio_hp_det = of_get_named_gpio_flags(node,
-						    "sprd-audio-card,hp-det-gpio",
-						    0, &flags);
-	priv->gpio_hp_det_invert = !!(flags & OF_GPIO_ACTIVE_LOW);
+	priv->gpio_hp_det = of_get_named_gpio(node,
+					      "sprd-audio-card,hp-det-gpio",
+					      0);
+	priv->gpio_hp_det_invert = 0;
+	if (!of_parse_phandle_with_args(node, "sprd-audio-card,hp-det-gpio",
+					"#gpio-cells", 0, &args)) {
+		if (args.args_count >= 2)
+			priv->gpio_hp_det_invert = !!(args.args[1] & GPIO_ACTIVE_LOW);
+		of_node_put(args.np);
+	}
 	if (priv->gpio_hp_det == -EPROBE_DEFER)
 		return -EPROBE_DEFER;
 
-	priv->gpio_mic_det = of_get_named_gpio_flags(node,
-						     "sprd-audio-card,mic-det-gpio",
-						     0, &flags);
-	priv->gpio_mic_det_invert = !!(flags & OF_GPIO_ACTIVE_LOW);
+	priv->gpio_mic_det = of_get_named_gpio(node,
+					       "sprd-audio-card,mic-det-gpio",
+					       0);
+	priv->gpio_mic_det_invert = 0;
+	if (!of_parse_phandle_with_args(node, "sprd-audio-card,mic-det-gpio",
+					"#gpio-cells", 0, &args)) {
+		if (args.args_count >= 2)
+			priv->gpio_mic_det_invert = !!(args.args[1] & GPIO_ACTIVE_LOW);
+		of_node_put(args.np);
+	}
 	if (priv->gpio_mic_det == -EPROBE_DEFER)
 		return -EPROBE_DEFER;
 
@@ -3172,8 +3186,7 @@ int sprd_headset_soc_probe(struct snd_soc_component *codec)
 		queue_delayed_work(hdst->reg_dump_work_q,
 			&hdst->reg_dump_work, msecs_to_jiffies(500));
 
-	hdst->hdst_detect_wakelock = wakeup_source_create("headset_detect_wakelock");
-	wakeup_source_add(hdst->hdst_detect_wakelock);
+	hdst->hdst_detect_wakelock = wakeup_source_register(dev, "headset_detect_wakelock");
 
 	mutex_init(&hdst->irq_det_ldetl_lock);
 	mutex_init(&hdst->irq_det_all_lock);
@@ -3184,7 +3197,7 @@ int sprd_headset_soc_probe(struct snd_soc_component *codec)
 	mutex_init(&hdst->btn_detecting_lock);
 
 	for (i = 0; i < HDST_GPIO_AUD_MAX; i++)
-		gpio_set_debounce(pdata->gpios[i], pdata->dbnc_times[i] * 1000);
+		gpiod_set_debounce(gpio_to_desc(pdata->gpios[i]), pdata->dbnc_times[i] * 1000);
 	init_completion(&hdst->wait_insert_all);
 	init_completion(&hdst->wait_mdet);
 	init_completion(&hdst->wait_ldetl);
@@ -3260,8 +3273,7 @@ int sprd_headset_soc_probe(struct snd_soc_component *codec)
 	return 0;
 failed_to_request_int_all_irq:
 	devm_free_irq(dev, hdst->irq_detect_int_all, hdst);
-	wakeup_source_remove(hdst->hdst_detect_wakelock);
-	wakeup_source_destroy(hdst->hdst_detect_wakelock);
+	wakeup_source_unregister(hdst->hdst_detect_wakelock);
 failed_to_headset_reg_dump:
 	cancel_delayed_work_sync(&hdst->reg_dump_work);
 	destroy_workqueue(hdst->reg_dump_work_q);
@@ -3328,7 +3340,7 @@ static int sprd_headset_parse_dt(struct sprd_headset *hdst)
 		pr_info("%s :no match found for switch gpio.\n", __func__);
 		pdata->eu_us_switch = 0;
 	} else {
-		ret = of_get_gpio_flags(np, index, NULL);
+		ret = of_get_named_gpio(np, "gpios", index);
 		if (ret < 0) {
 			pr_err("%s :get gpio for 'switch' failed!\n", __func__);
 			return -ENXIO;
@@ -3347,7 +3359,7 @@ static int sprd_headset_parse_dt(struct sprd_headset *hdst)
 			return -ENXIO;
 		}
 
-		ret = of_get_gpio_flags(np, index, NULL);
+		ret = of_get_named_gpio(np, "gpios", index);
 		if (ret < 0) {
 			pr_err("%s :get gpio for '%s' failed!\n",
 			       __func__, name);
@@ -3551,8 +3563,8 @@ static int sprd_headset_probe(struct platform_device *pdev)
 	pdata = &hdst->pdata;
 
 	if (pdata->eu_us_switch != 0) {
-		ret = devm_gpio_request(dev,
-			pdata->eu_us_switch, "headset_eu_us_switch");
+		ret = devm_gpio_request_one(dev,
+			pdata->eu_us_switch, GPIOF_IN, "headset_eu_us_switch");
 		if (ret < 0) {
 			pr_err("%s failed to request GPIO_%d(headset_switch)\n",
 				__func__, pdata->eu_us_switch);
@@ -3565,7 +3577,7 @@ static int sprd_headset_probe(struct platform_device *pdev)
 		const char *name = gpio_map[i].name;
 		int type = gpio_map[i].type;
 
-		ret = devm_gpio_request(dev, pdata->gpios[type], name);
+		ret = devm_gpio_request_one(dev, pdata->gpios[type], GPIOF_IN, name);
 		if (ret < 0) {
 			pr_err("%s failed to request GPIO_%d(%s)\n",
 				__func__, pdata->gpios[type], name);

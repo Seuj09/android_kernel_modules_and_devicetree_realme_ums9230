@@ -33,6 +33,9 @@
 #include <linux/nvmem-consumer.h>
 #include <gpu,qogirl6-regs.h>
 #include <gpu,qogirl6-mask.h>
+#ifdef CONFIG_PULSECORE
+#include <linux/pulsecore.h>
+#endif
 
 //#define VENDOR_FTRACE_MODULE_NAME    "unisoc-gpu"
 
@@ -130,6 +133,264 @@ static struct gpu_dvfs_context gpu_dvfs_ctx=
 
 	.sem=&gpu_dfs_sem,
 };
+
+/* X6525_TIER2_GPU_OC: dynamic GPLL rate + Gear 3 (850 mV cap) + v2 cap/thermal/fallback state */
+static u32 gpu_gpll_rate_khz;
+static bool gpu_oc_enabled;
+static unsigned int gpu_oc_max_khz = 900000;
+static unsigned int gpu_oc_fallback;
+static unsigned int gpu_oc_fail_streak;
+static int gpu_oc_last_err;
+static unsigned int gpu_oc_last_dbg;
+static bool gpu_oc_thermal_capped;
+
+static void mali_sync_gpll_rate_khz(void)
+{
+	unsigned long rate_hz;
+
+	if (gpu_dvfs_ctx.gpu_clk_num <= 4 || !gpu_dvfs_ctx.gpu_clk_src[4])
+		return;
+	rate_hz = clk_get_rate(gpu_dvfs_ctx.gpu_clk_src[4]);
+	if (rate_hz)
+		gpu_gpll_rate_khz = (u32)(rate_hz / FREQ_KHZ);
+}
+
+static void mali_note_gpll_result(int ret)
+{
+	WRITE_ONCE(gpu_oc_last_err, ret);
+	if (ret == 0) {
+		gpu_oc_fail_streak = 0;
+		return;
+	}
+	if (gpu_oc_fail_streak < 3)
+		gpu_oc_fail_streak++;
+	if (gpu_oc_fail_streak >= 3 && !READ_ONCE(gpu_oc_fallback)) {
+		WRITE_ONCE(gpu_oc_fallback, 1);
+		WRITE_ONCE(gpu_oc_max_khz, 850000);
+		pr_warn("mali: %u consecutive GPLL OC failures (last=%d dbg=0x%x); latching fallback to 850000 kHz\n",
+			gpu_oc_fail_streak, ret, READ_ONCE(gpu_oc_last_dbg));
+	}
+}
+
+static u32 mali_get_effective_max_khz(void)
+{
+	u32 eff = READ_ONCE(gpu_oc_max_khz);
+
+	if (eff != 850000 && eff != 900000)
+		eff = 850000;
+	if (READ_ONCE(gpu_oc_fallback))
+		eff = 850000;
+#ifdef CONFIG_PULSECORE
+	{
+		int temp_mc = pulsecore_thermflow_gpu_temp_mc();
+
+		if (!gpu_oc_thermal_capped && temp_mc >= 82000)
+			gpu_oc_thermal_capped = true;
+		else if (gpu_oc_thermal_capped && temp_mc > 0 && temp_mc < 75000)
+			gpu_oc_thermal_capped = false;
+		if (gpu_oc_thermal_capped && eff > 850000)
+			eff = 850000;
+	}
+#endif
+	return eff;
+}
+
+static int mali_clamp_opp_index(int index, u32 max_khz)
+{
+	if (index < 0 || index >= gpu_dvfs_ctx.freq_list_len)
+		return index;
+	while (index > 0 && (u32)gpu_dvfs_ctx.freq_list[index].freq > max_khz)
+		index--;
+	return index;
+}
+
+static int mali_park_and_set_gpll(u32 target_khz, int *park_slot_out)
+{
+	int park_slot = (gpu_dvfs_ctx.freq_list_len > 3 &&
+			 gpu_dvfs_ctx.freq_list[3].clk_src !=
+			 gpu_dvfs_ctx.gpu_clk_src[4]) ? 3 : 0;
+	u32 park_idx = gpu_dvfs_ctx.freq_list[park_slot].dvfs_index;
+	u32 park_map = 0, map4 = 0, cgm_dbg = 0, st_dbg = 0;
+	u32 park_sel = 0, gpll_sel = 0, cur_sel = 0;
+	bool have_park_sel = false, have_gpll_sel = false;
+	bool have_cur_sel = false, last_busy = false, parked = false;
+	int tries, ret;
+
+	if (park_slot_out)
+		*park_slot_out = park_slot;
+
+	if (!regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+			 REG_GPU_DVFS_APB_RF_GPU_CORE_INDEX0_MAP + 4 * park_idx,
+			 &park_map)) {
+		park_sel = park_map & MASK_GPU_DVFS_APB_RF_CGM_GPU_CORE_SEL_INDEX0;
+		have_park_sel = true;
+	}
+	if (!regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+			 REG_GPU_DVFS_APB_RF_GPU_CORE_INDEX4_MAP,
+			 &map4)) {
+		gpll_sel = map4 & MASK_GPU_DVFS_APB_RF_CGM_GPU_CORE_SEL_INDEX4;
+		have_gpll_sel = true;
+	}
+
+	/* Fast path: if GPU core is already off GPLL (e.g. TWPLL/LPLL 384..768 MHz) and not busy,
+	 * retune GPLL directly without forcing an unnecessary 0.70V -> 0.80V parking ramp. */
+	if (!regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+			 REG_GPU_DVFS_APB_RF_GPU_DVFS_STATE_DBG,
+			 &st_dbg))
+		last_busy = !!(st_dbg & MASK_GPU_DVFS_APB_RF_GPU_TOP_DVFS_BUSY);
+	if (!regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+			 REG_GPU_DVFS_APB_RF_GPU_DVFS_CGM_CFG_DBG,
+			 &cgm_dbg)) {
+		cur_sel = (cgm_dbg & MASK_GPU_DVFS_APB_RF_CGM_GPU_CORE_SEL_DVFS) >> 12;
+		have_cur_sel = true;
+	}
+	if (!last_busy && have_cur_sel && have_gpll_sel && cur_sel != gpll_sel) {
+		parked = true;
+	} else {
+		regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr,
+				   gpu_dvfs_ctx.dvfs_index_cfg.args[0],
+				   gpu_dvfs_ctx.dvfs_index_cfg.args[1],
+				   park_idx);
+
+		/* Wait up to 2 ms for HW DVFS mux + SC2730 Top-DVFS handshake to settle off GPLL */
+		for (tries = 0; tries < 200; tries++) {
+			bool busy = false;
+
+			have_cur_sel = false;
+			udelay(10);
+			if (!regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+					 REG_GPU_DVFS_APB_RF_GPU_DVFS_STATE_DBG,
+					 &st_dbg))
+				busy = !!(st_dbg & MASK_GPU_DVFS_APB_RF_GPU_TOP_DVFS_BUSY);
+			last_busy = busy;
+			if (!regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+					 REG_GPU_DVFS_APB_RF_GPU_DVFS_CGM_CFG_DBG,
+					 &cgm_dbg)) {
+				cur_sel = (cgm_dbg & MASK_GPU_DVFS_APB_RF_CGM_GPU_CORE_SEL_DVFS) >> 12;
+				have_cur_sel = true;
+			}
+
+			if (!busy && have_cur_sel &&
+			    ((have_park_sel && cur_sel == park_sel) ||
+			     (have_gpll_sel && cur_sel != gpll_sel))) {
+				parked = true;
+				break;
+			}
+		}
+	}
+
+	WRITE_ONCE(gpu_oc_last_dbg,
+		   (st_dbg & 0xffff0000U) |
+		   ((last_busy ? 1U : 0U) << 15) |
+		   ((have_cur_sel ? 1U : 0U) << 14) |
+		   ((cur_sel & 0x7U) << 8) |
+		   ((gpll_sel & 0x7U) << 4) |
+		   (park_sel & 0x7U));
+
+	if (!parked && (last_busy || !have_cur_sel ||
+			(have_gpll_sel && cur_sel == gpll_sel))) {
+		pr_err("mali: hw dvfs park timed out (sel=%u gpll=%u park=%u busy=%d st=0x%x) after 2ms, aborting gpll retune\n",
+		       cur_sel, gpll_sel, park_sel, last_busy ? 1 : 0, st_dbg);
+		mali_note_gpll_result(-ETIMEDOUT);
+		return -ETIMEDOUT;
+	}
+
+	ret = clk_set_rate(gpu_dvfs_ctx.gpu_clk_src[4],
+			   (unsigned long)target_khz * FREQ_KHZ);
+	if (ret) {
+		mali_sync_gpll_rate_khz();
+		mali_note_gpll_result(ret);
+		return ret;
+	}
+	gpu_gpll_rate_khz = target_khz;
+	mali_note_gpll_result(0);
+	return 0;
+}
+
+static int mali_set_gpu_oc_max_khz(u32 khz)
+{
+	if (khz != 850000 && khz != 900000)
+		return -EINVAL;
+	if (READ_ONCE(gpu_oc_fallback) && khz > 850000)
+		return -EPERM;
+	WRITE_ONCE(gpu_oc_max_khz, khz);
+	if (gpu_oc_enabled && gpu_dvfs_ctx.freq_list) {
+		down(gpu_dvfs_ctx.sem);
+		if (gpu_dvfs_ctx.freq_cur &&
+		    (u32)gpu_dvfs_ctx.freq_cur->freq > khz) {
+			int clamped = mali_clamp_opp_index(gpu_dvfs_ctx.cur_index, khz);
+			struct gpu_freq_info *target = &gpu_dvfs_ctx.freq_list[clamped];
+
+			if (gpu_dvfs_ctx.gpu_power_on && gpu_dvfs_ctx.gpu_clock_on) {
+				if (gpu_dvfs_ctx.gpu_clk_num > 4 &&
+				    target->clk_src == gpu_dvfs_ctx.gpu_clk_src[4] &&
+				    (u32)target->freq != gpu_gpll_rate_khz) {
+					int park_slot = 0;
+
+					if (!mali_park_and_set_gpll((u32)target->freq, &park_slot)) {
+						regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr,
+								   gpu_dvfs_ctx.dvfs_index_cfg.args[0],
+								   gpu_dvfs_ctx.dvfs_index_cfg.args[1],
+								   target->dvfs_index);
+					} else {
+						clamped = park_slot;
+						target = &gpu_dvfs_ctx.freq_list[clamped];
+					}
+				} else {
+					regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr,
+							   gpu_dvfs_ctx.dvfs_index_cfg.args[0],
+							   gpu_dvfs_ctx.dvfs_index_cfg.args[1],
+							   target->dvfs_index);
+				}
+			}
+			gpu_dvfs_ctx.cur_index = clamped;
+			gpu_dvfs_ctx.freq_cur = target;
+			gpu_dvfs_ctx.cur_voltage = target->volt;
+		}
+		up(gpu_dvfs_ctx.sem);
+	}
+	return 0;
+}
+
+static int gpu_oc_max_khz_param_set(const char *val, const struct kernel_param *kp)
+{
+	unsigned int v = 0;
+	int ret = kstrtouint(val, 0, &v);
+
+	CSTD_UNUSED(kp);
+	if (ret)
+		return ret;
+	return mali_set_gpu_oc_max_khz((u32)v);
+}
+
+static const struct kernel_param_ops gpu_oc_max_khz_param_ops = {
+	.set = gpu_oc_max_khz_param_set,
+	.get = param_get_uint,
+};
+module_param_cb(gpu_oc_max_khz, &gpu_oc_max_khz_param_ops, &gpu_oc_max_khz, 0644);
+module_param(gpu_oc_fallback, uint, 0444);
+module_param(gpu_oc_last_err, int, 0444);
+module_param(gpu_oc_last_dbg, uint, 0444);
+
+#ifdef CONFIG_PULSECORE
+static int mali_pc_gpu_oc_set(u32 khz, void *data)
+{
+	CSTD_UNUSED(data);
+	return mali_set_gpu_oc_max_khz(khz);
+}
+
+static u32 mali_pc_gpu_oc_get(void *data)
+{
+	CSTD_UNUSED(data);
+	return READ_ONCE(gpu_oc_max_khz);
+}
+
+static int mali_pc_gpu_oc_fb(void *data)
+{
+	CSTD_UNUSED(data);
+	return READ_ONCE(gpu_oc_fallback) ? 1 : 0;
+}
+#endif
 
 static struct gpu_qos_config gpu_qos_cfg=
 {
@@ -475,6 +736,21 @@ static inline void mali_freq_init(struct device *dev)
 		}
 	}
 
+	/* X6525_TIER2_GPU_OC: cap Top-DVFS Gear 3 strictly at 850 mV (0x110) */
+	gpu_oc_enabled = false;
+	for (i = 0; i < gpu_dvfs_ctx.freq_list_len; i++) {
+		if (gpu_dvfs_ctx.freq_list[i].freq > 850000) {
+			gpu_oc_enabled = true;
+			regmap_update_bits(gpu_dvfs_ctx.dvfs_voltage_value1.regmap_ptr,
+					   gpu_dvfs_ctx.dvfs_voltage_value1.args[0],
+					   gpu_dvfs_ctx.dvfs_voltage_value1.args[1],
+					   0x110);
+			break;
+		}
+	}
+	mali_sync_gpll_rate_khz();
+	i = 0;
+
 	of_property_read_u32(dev->of_node, "sprd,dvfs-default", &i);
 	gpu_dvfs_ctx.freq_default = &gpu_dvfs_ctx.freq_list[i];
 	KBASE_DEBUG_ASSERT(gpu_dvfs_ctx.freq_default);
@@ -695,8 +971,62 @@ static inline void mali_clock_on(void)
 		}
 	}
 
+	/* X6525_TIER2_GPU_OC: map >850 MHz HW slots (<8) to GPLL mux/divs + Gear 3 (850 mV) */
+	if (gpu_oc_enabled) {
+		u32 map4 = 0;
+		bool have_map4 = !regmap_read(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+					      REG_GPU_DVFS_APB_RF_GPU_CORE_INDEX4_MAP,
+					      &map4) && map4;
+
+		for (i = 0; i < gpu_dvfs_ctx.freq_list_len && i < 8; i++) {
+			if (gpu_dvfs_ctx.freq_list[i].freq > 850000) {
+				u32 reg = REG_GPU_DVFS_APB_RF_GPU_CORE_INDEX0_MAP + 4 * i;
+
+				if (have_map4 && i >= 5) {
+					regmap_write(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+						     reg,
+						     (map4 & ~MASK_GPU_DVFS_APB_RF_GPU_CORE_VOL_INDEX4) |
+						     (3U << 14));
+				} else {
+					regmap_update_bits(gpu_dvfs_ctx.gpu_dvfs_apb_base_ptr,
+							   reg,
+							   MASK_GPU_DVFS_APB_RF_GPU_CORE_VOL_INDEX0,
+							   3U << 14);
+				}
+			}
+		}
+	}
+
 	//update freq cfg
 	regmap_update_bits(gpu_dvfs_ctx.freq_upd_cfg.regmap_ptr, gpu_dvfs_ctx.freq_upd_cfg.args[0], gpu_dvfs_ctx.freq_upd_cfg.args[1], 1);
+
+	/* X6525_TIER2_GPU_OC: clamp cur_index + refresh GPLL HW rate glitch-free before restore */
+	if (gpu_oc_enabled && gpu_dvfs_ctx.gpu_clk_num > 4) {
+		int clamped = mali_clamp_opp_index(gpu_dvfs_ctx.cur_index,
+						   mali_get_effective_max_khz());
+
+		if (clamped != gpu_dvfs_ctx.cur_index) {
+			gpu_dvfs_ctx.cur_index = clamped;
+			gpu_dvfs_ctx.freq_cur = &gpu_dvfs_ctx.freq_list[clamped];
+			gpu_dvfs_ctx.cur_voltage = gpu_dvfs_ctx.freq_cur->volt;
+		}
+		mali_sync_gpll_rate_khz();
+		if (gpu_dvfs_ctx.freq_cur &&
+		    gpu_dvfs_ctx.freq_cur->clk_src == gpu_dvfs_ctx.gpu_clk_src[4] &&
+		    (u32)gpu_dvfs_ctx.freq_cur->freq != gpu_gpll_rate_khz) {
+			int park_slot = 0, gpll_ret;
+
+			gpll_ret = mali_park_and_set_gpll((u32)gpu_dvfs_ctx.freq_cur->freq, &park_slot);
+			if (gpll_ret) {
+				pr_err("mali: gpll retune(%d kHz) failed: %d, falling back to %d kHz\n",
+				       gpu_dvfs_ctx.freq_cur->freq, gpll_ret,
+				       gpu_dvfs_ctx.freq_list[park_slot].freq);
+				gpu_dvfs_ctx.cur_index = park_slot;
+				gpu_dvfs_ctx.freq_cur = &gpu_dvfs_ctx.freq_list[park_slot];
+				gpu_dvfs_ctx.cur_voltage = gpu_dvfs_ctx.freq_cur->volt;
+			}
+		}
+	}
 
 	//init freq
 	regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr, gpu_dvfs_ctx.dvfs_index_cfg.args[0], gpu_dvfs_ctx.dvfs_index_cfg.args[1], gpu_dvfs_ctx.freq_list[gpu_dvfs_ctx.cur_index].dvfs_index);
@@ -746,11 +1076,21 @@ static int mali_platform_init(struct kbase_device *kbdev)
 	//clock on
 	mali_clock_on();
 
+#ifdef CONFIG_PULSECORE
+	pulsecore_register_gpu_oc_cap_cb(mali_pc_gpu_oc_set,
+					 mali_pc_gpu_oc_get,
+					 mali_pc_gpu_oc_fb,
+					 kbdev);
+#endif
+
 	return 0;
 }
 
 static void mali_platform_term(struct kbase_device *kbdev)
 {
+#ifdef CONFIG_PULSECORE
+	pulsecore_unregister_gpu_oc_cap_cb(kbdev);
+#endif
 	down(gpu_dvfs_ctx.sem);
 
 	//clock off
@@ -989,18 +1329,55 @@ int kbase_platform_set_freq_volt(int freq, int volt)
 		gpu_dvfs_ctx.gpu_power_on, gpu_dvfs_ctx.gpu_clock_on);
 	if (0 <= index)
 	{
+		struct gpu_freq_info *target;
+		int ret = 0;
+
 		down(gpu_dvfs_ctx.sem);
+		if (gpu_oc_enabled)
+			index = mali_clamp_opp_index(index, mali_get_effective_max_khz());
+		target = &gpu_dvfs_ctx.freq_list[index];
 
 		//set frequency
 		if (gpu_dvfs_ctx.gpu_power_on && gpu_dvfs_ctx.gpu_clock_on)
 		{
-			//set dvfs index, 0: 384M 1:512M 2:614.4M 3:768M 4:800M
-			regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr, gpu_dvfs_ctx.dvfs_index_cfg.args[0], gpu_dvfs_ctx.dvfs_index_cfg.args[1], gpu_dvfs_ctx.freq_list[index].dvfs_index);
+			/* X6525_TIER2_GPU_OC: glitch-free twpll-768m park + HW DVFS poll before GPLL retune */
+			if (gpu_oc_enabled && gpu_dvfs_ctx.gpu_clk_num > 4 &&
+			    target->clk_src == gpu_dvfs_ctx.gpu_clk_src[4] &&
+			    (u32)target->freq != gpu_gpll_rate_khz) {
+				int park_slot = 0;
+
+				ret = mali_park_and_set_gpll((u32)target->freq, &park_slot);
+				if (ret == -ETIMEDOUT) {
+					if (gpu_dvfs_ctx.freq_cur)
+						regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr,
+								   gpu_dvfs_ctx.dvfs_index_cfg.args[0],
+								   gpu_dvfs_ctx.dvfs_index_cfg.args[1],
+								   gpu_dvfs_ctx.freq_cur->dvfs_index);
+					pr_err("mali: gpll retune(%d kHz) timed out (%d), keeping %d kHz\n",
+					       target->freq, ret,
+					       gpu_dvfs_ctx.freq_cur ? gpu_dvfs_ctx.freq_cur->freq : 0);
+					up(gpu_dvfs_ctx.sem);
+					return ret;
+				} else if (ret) {
+					pr_err("mali: gpll retune(%d kHz) failed: %d, staying at %d kHz\n",
+					       target->freq, ret,
+					       gpu_dvfs_ctx.freq_list[park_slot].freq);
+					gpu_dvfs_ctx.cur_index = park_slot;
+					gpu_dvfs_ctx.freq_cur = &gpu_dvfs_ctx.freq_list[park_slot];
+					gpu_dvfs_ctx.cur_voltage = gpu_dvfs_ctx.freq_cur->volt;
+					up(gpu_dvfs_ctx.sem);
+					return ret;
+				}
+			}
+			//set dvfs index, 0: 384M 1:512M 2:614.4M 3:768M 4:850M 5:900M
+			regmap_update_bits(gpu_dvfs_ctx.dvfs_index_cfg.regmap_ptr, gpu_dvfs_ctx.dvfs_index_cfg.args[0], gpu_dvfs_ctx.dvfs_index_cfg.args[1], target->dvfs_index);
 		}
 		gpu_dvfs_ctx.cur_index = index;
-		gpu_dvfs_ctx.freq_cur = &gpu_dvfs_ctx.freq_list[index];
+		gpu_dvfs_ctx.freq_cur = target;
+		gpu_dvfs_ctx.cur_voltage = target->volt;
 		//trace_clock_set_rate(VENDOR_FTRACE_MODULE_NAME, gpu_dvfs_ctx.freq_cur->freq, raw_smp_processor_id());
 		up(gpu_dvfs_ctx.sem);
+		return ret;
 	}
 
 	return 0;
@@ -1086,6 +1463,13 @@ void kbase_platform_modify_target_freq(struct device *dev, unsigned long *target
 	{
 		pr_debug("GPU_DVFS %s gpu_boost_level:%d gpu_boost_level2:%d min_freq=%dMHz max_freq=%dMHz target_freq=%ldMHz \n",
 			__func__, gpu_boost_level, gpu_boost_level2, freq_min->freq / FREQ_KHZ, freq_max->freq / FREQ_KHZ, *target_freq / (FREQ_KHZ * FREQ_KHZ));
+	}
+
+	if (gpu_oc_enabled) {
+		unsigned long eff_max_hz = (unsigned long)mali_get_effective_max_khz() * FREQ_KHZ;
+
+		if (*target_freq > eff_max_hz)
+			*target_freq = eff_max_hz;
 	}
 }
 #endif

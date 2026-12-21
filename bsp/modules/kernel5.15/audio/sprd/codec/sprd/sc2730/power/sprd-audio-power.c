@@ -17,6 +17,7 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/regulator/driver.h>
@@ -698,15 +699,13 @@ static int sprd_audio_power_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int sprd_audio_power_remove(struct platform_device *pdev)
+static void sprd_audio_power_remove(struct platform_device *pdev)
 {
 	struct regulator_dev *rdev = platform_get_drvdata(pdev);
 	struct twlreg_info *info = rdev->reg_data;
 
 	regulator_unregister(platform_get_drvdata(pdev));
 	kfree(info);
-
-	return 0;
 }
 
 static struct platform_driver sprd_audio_power_driver = {

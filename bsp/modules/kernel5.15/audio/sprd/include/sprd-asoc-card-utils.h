@@ -40,8 +40,8 @@ struct sprd_asoc_data {
 struct sprd_card_data {
 	struct snd_soc_card snd_card;
 	struct sprd_dai_props {
-		struct asoc_simple_dai cpu_dai;
-		struct asoc_simple_dai codec_dai;
+		struct simple_util_dai cpu_dai;
+		struct simple_util_dai codec_dai;
 		unsigned int mclk_fs;
 	} *dai_props;
 	unsigned int mclk_fs;
@@ -88,6 +88,6 @@ void asoc_sprd_card_set_bhpf(struct asoc_sprd_ptr_num *pn);
 int asoc_sprd_register_card(struct device *dev, struct snd_soc_card *card);
 int asoc_sprd_card_probe(struct platform_device *pdev,
 			 struct snd_soc_card **card);
-int asoc_sprd_card_remove(struct platform_device *pdev);
+void asoc_sprd_card_remove(struct platform_device *pdev);
 
 #endif /* __SPRD_ASOC_CARD_UTILS_H */

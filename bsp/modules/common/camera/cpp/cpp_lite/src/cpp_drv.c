@@ -145,7 +145,7 @@ static int cppdrv_get_addr(struct cpp_iommu_info *pfinfo)
 			ret = -EINVAL;
 			goto attach_failed;
 		}
-		pfinfo->table = dma_buf_map_attachment(pfinfo->attachment, DMA_BIDIRECTIONAL);
+		pfinfo->table = dma_buf_map_attachment_unlocked(pfinfo->attachment, DMA_BIDIRECTIONAL);
 		if (IS_ERR_OR_NULL(pfinfo->table)) {
 			pr_err("failed to map attachment %px\n", (void *)pfinfo->attachment);
 			ret = -EINVAL;
@@ -230,7 +230,7 @@ static int cppdrv_free_addr(struct cpp_iommu_info *pfinfo)
 			return -EFAULT;
 		}
 		if (!IS_ERR_OR_NULL(pfinfo->table))
-			dma_buf_unmap_attachment(pfinfo->attachment, pfinfo->table, DMA_BIDIRECTIONAL);
+			dma_buf_unmap_attachment_unlocked(pfinfo->attachment, pfinfo->table, DMA_BIDIRECTIONAL);
 		if (!IS_ERR_OR_NULL(pfinfo->attachment))
 			dma_buf_detach(pfinfo->dmabuf_p, pfinfo->attachment);
 		cppdrv_put_sg_table(pfinfo);

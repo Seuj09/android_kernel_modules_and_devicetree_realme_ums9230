@@ -466,13 +466,13 @@ err1:
 	return ret;
 }
 
-static int sprd_audcp_boot_remove(struct platform_device *pdev)
+static void sprd_audcp_boot_remove(struct platform_device *pdev)
 {
 	struct audcp_boot_data *data = platform_get_drvdata(pdev);
 
 	if (!data) {
 		dev_err(&pdev->dev, "data is null\n");
-		return -EINVAL;
+		return;
 	}
 	sysfs_remove_groups(&pdev->dev.kobj, sprd_audcp_boot_groups);
 	audio_mem_unmap(data->reset_mem[MEM_AREA_CP_AON_IRAM].vir);
@@ -484,8 +484,6 @@ static int sprd_audcp_boot_remove(struct platform_device *pdev)
 	if (data->base_addr_phy)
 		audio_mem_free(MEM_AUDCP_DSPBIN, data->base_addr_phy,
 			       data->lnode.size);
-
-	return 0;
 }
 
 static struct platform_driver sprd_audcp_boot_driver = {

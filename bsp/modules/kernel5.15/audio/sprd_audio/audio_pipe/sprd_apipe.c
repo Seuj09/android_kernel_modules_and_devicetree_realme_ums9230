@@ -11,6 +11,7 @@
 #include <linux/log2.h>
 #include <linux/miscdevice.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
 #include <linux/poll.h>
@@ -473,7 +474,7 @@ static int apipe_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int apipe_remove(struct platform_device *pdev)
+static void apipe_remove(struct platform_device *pdev)
 {
 	struct apipe_device *apipe_dev = platform_get_drvdata(pdev);
 
@@ -483,8 +484,6 @@ static int apipe_remove(struct platform_device *pdev)
 		misc_deregister((struct miscdevice *)&apipe_dev->misc_dev);
 	}
 	platform_set_drvdata(pdev, NULL);
-
-	return 0;
 }
 
 static struct platform_driver apipe_driver = {

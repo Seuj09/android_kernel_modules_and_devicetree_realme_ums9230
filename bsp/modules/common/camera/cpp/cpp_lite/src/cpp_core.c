@@ -348,8 +348,7 @@ static int cppcore_probe(struct platform_device *pdev)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
 	pm_runtime_enable(&pdev->dev);
 	pm_runtime_set_active(&pdev->dev);
-	dev->ws = wakeup_source_create("Camera cpp Wakeup Source");
-	wakeup_source_add(dev->ws);
+	dev->ws = wakeup_source_register(&pdev->dev, "Camera cpp Wakeup Source");
 #endif
 	platform_set_drvdata(pdev, (void *)dev);
 
@@ -360,6 +359,9 @@ static int cppcore_probe(struct platform_device *pdev)
 	ret = misc_register(&dev->md);
 	if (ret) {
 		pr_err("fail to register misc devices\n");
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+		wakeup_source_unregister(dev->ws);
+#endif
 		goto fail;
 	}
 	dev->md.this_device->of_node = pdev->dev.of_node;
@@ -372,13 +374,11 @@ fail:
 	return ret;
 }
 
-static int cppcore_remove(struct platform_device *pdev)
+static void cppcore_remove(struct platform_device *pdev)
 {
 	struct cpp_device *dev = platform_get_drvdata(pdev);
-	wakeup_source_remove(dev->ws);
-	wakeup_source_destroy(dev->ws);
+	wakeup_source_unregister(dev->ws);
 	misc_deregister(&dev->md);
-	return 0;
 }
 
 static const struct of_device_id of_match_table[] = {
@@ -409,4 +409,4 @@ module_platform_driver(sprd_cpp_driver);
 MODULE_DESCRIPTION("CPP Driver");
 MODULE_AUTHOR("Multimedia_Camera@unisoc");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

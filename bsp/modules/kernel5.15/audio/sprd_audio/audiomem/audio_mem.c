@@ -10,6 +10,9 @@
 #ifdef CONFIG_X86
 #include <asm/cacheflush.h>
 #endif
+#include <linux/io.h>
+#include <linux/of.h>
+#include <linux/platform_device.h>
 #include <linux/vmalloc.h>
 
 #include "audio_mem.h"
@@ -1250,14 +1253,12 @@ static int audio_mem_probe(struct platform_device *pdev)
 	return -1;
 }
 
-static int audio_mem_remove(struct platform_device *pdev)
+static void audio_mem_remove(struct platform_device *pdev)
 {
 	if (g_priv_data) {
 		devm_kfree(&pdev->dev, g_priv_data);
 		g_priv_data = NULL;
 	}
-
-	return 0;
 }
 
 static struct platform_driver audio_mem_driver = {

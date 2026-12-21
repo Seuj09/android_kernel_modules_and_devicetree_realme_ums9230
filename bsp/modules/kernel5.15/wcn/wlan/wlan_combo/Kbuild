@@ -50,7 +50,11 @@ endif
 
 KO_MODULE_NAME := sprd_wlan_combo
 
+ifneq ($(KBUILD_EXTMOD),)
+KO_MODULE_PATH := $(abspath $(src))
+else
 KO_MODULE_PATH := $(src)
+endif
 
 ccflags-y += -I$(KO_MODULE_PATH)
 ccflags-y += -I$(KO_MODULE_PATH)/../../include

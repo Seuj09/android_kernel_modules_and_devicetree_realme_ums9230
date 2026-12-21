@@ -1072,13 +1072,13 @@ static int audio_dsp_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int  audio_dsp_remove(struct platform_device *pdev)
+static void audio_dsp_remove(struct platform_device *pdev)
 {
 	int rval;
 	struct dsp_log_device *dsp_log = platform_get_drvdata(pdev);
 
 	if (!dsp_log)
-		return -EINVAL;
+		return;
 
 	if (dsp_log->init
 		&& dsp_log->init->channel) {
@@ -1104,8 +1104,6 @@ static int  audio_dsp_remove(struct platform_device *pdev)
 	audio_dsp_destroy_pdata(&dsp_log->init);
 	kfree(dsp_log);
 	platform_set_drvdata(pdev, NULL);
-
-	return 0;
 }
 
 static struct platform_driver audio_dsp_driver = {
@@ -1120,7 +1118,7 @@ static struct platform_driver audio_dsp_driver = {
 
 static int __init audio_dsp_init(void)
 {
-	audio_dsp_class = class_create(THIS_MODULE, "sprd_audio_dsp_dump");
+	audio_dsp_class = class_create("sprd_audio_dsp_dump");
 	if (IS_ERR(audio_dsp_class))
 		return PTR_ERR(audio_dsp_class);
 

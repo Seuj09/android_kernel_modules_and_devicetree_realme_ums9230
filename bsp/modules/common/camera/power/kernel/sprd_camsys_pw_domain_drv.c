@@ -208,7 +208,7 @@ static int sprd_campw_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int sprd_campw_remove(struct platform_device *pdev)
+static void sprd_campw_remove(struct platform_device *pdev)
 {
 	struct camsys_power_info *pw_info;
 	int ret = 0;
@@ -218,13 +218,11 @@ static int sprd_campw_remove(struct platform_device *pdev)
 	if (ret) {
 		pr_err("fail to check drv init: cb: %pS, ret %d\n",
 			__builtin_return_address(0), ret);
-		return -ENODEV;
+		return;
 	}
 
 	pm_genpd_remove(&pw_info->pd);
 	devm_kfree(&pdev->dev, pw_info);
-
-	return 0;
 }
 
 static struct platform_driver sprd_campw_driver = {

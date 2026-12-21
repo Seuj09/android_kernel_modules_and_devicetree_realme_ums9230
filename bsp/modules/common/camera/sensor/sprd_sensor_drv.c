@@ -112,6 +112,22 @@ static int sprd_sensor_parse_clk_dt(struct device *dev,
 	return 0;
 }
 
+static void sprd_sensor_devm_gpio_free(void *data)
+{
+	gpio_free((unsigned long)data);
+}
+
+static int sprd_sensor_devm_gpio_request(struct device *dev, unsigned int gpio,
+					 const char *label)
+{
+	int ret = gpio_request(gpio, label);
+
+	if (ret)
+		return ret;
+	return devm_add_action_or_reset(dev, sprd_sensor_devm_gpio_free,
+					(void *)(unsigned long)gpio);
+}
+
 static int sprd_sensor_parse_gpio_dt(struct device *dev,
 				struct sprd_sensor_dev_info_tag
 				*sensor_info)
@@ -123,7 +139,8 @@ static int sprd_sensor_parse_gpio_dt(struct device *dev,
 		sensor_info->gpio_tab[i] = of_get_named_gpio(dev->of_node,
 						sprd_sensor_gpio_names[i], 0);
 		if (gpio_is_valid(sensor_info->gpio_tab[i])) {
-			ret = devm_gpio_request(dev, sensor_info->gpio_tab[i],
+			ret = sprd_sensor_devm_gpio_request(dev,
+						sensor_info->gpio_tab[i],
 						sprd_sensor_gpio_names[i]);
 		} else {
 			pr_debug("invalid gpio: i=%d, gpio=%d, name=%s\n",
@@ -244,14 +261,13 @@ exit:
 	return ret;
 }
 
-static int sprd_sensor_probe(struct i2c_client *client,
-			const struct i2c_device_id *id)
+static int sprd_sensor_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	int i, ret = 0;
 	struct sprd_sensor_dev_info_tag *pdata = NULL;
 
-	pr_info("dcam sensor probe start:device name:%s\n", id->name);
+	pr_info("dcam sensor probe start:device name:%s\n", client->name);
 
 	if (!dev->of_node) {
 		pr_err("no device node %s", __func__);

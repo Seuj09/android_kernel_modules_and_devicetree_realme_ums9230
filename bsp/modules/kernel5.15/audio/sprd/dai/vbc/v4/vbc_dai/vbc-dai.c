@@ -24,6 +24,7 @@
 #include <linux/stat.h>
 #include <linux/string.h>
 #include <linux/sysfs.h>
+#include <linux/vmalloc.h>
 #include <linux/workqueue.h>
 #include <linux/pm_runtime.h>
 #include <sound/core.h>
@@ -3497,7 +3498,7 @@ static int vbc_turning_ndp_init(void)
 		memset(&ndp_name[0], 0, sizeof(char) * 32);
 		sprintf(&ndp_name[0], "%s%d", AUDIO_TURNING_PATH_BASE, index);
 		pr_info("%s,ndp_name = %s !\n", __func__, ndp_name);
-		aud_turning[index].turing_class = class_create(THIS_MODULE, ndp_name);
+		aud_turning[index].turing_class = class_create(ndp_name);
 		if (IS_ERR(aud_turning[index].turing_class)) {
 			pr_err("%s, class_create failed!\n", __func__);
 			cdev_del(&aud_turning[index].turing_cdev);
@@ -6202,7 +6203,7 @@ static int vbc_codec_soc_probe(struct snd_soc_component *codec)
 
 	sp_asoc_pr_dbg("%s\n", __func__);
 
-	dapm->idle_bias_off = 1;
+	snd_soc_dapm_set_idle_bias(dapm, false);
 
 	vbc_codec->codec = codec;
 	vbc_profile_setting->codec = codec;
@@ -8446,6 +8447,7 @@ static int scene_normal_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops normal_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_normal_startup,
 	.shutdown = scene_normal_shutdown,
 	.hw_params = scene_normal_hw_params,
@@ -8638,6 +8640,7 @@ static int scene_normal_ap23_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops normal_ap23_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_normal_ap23_startup,
 	.shutdown = scene_normal_ap23_shutdown,
 	.hw_params = scene_normal_ap23_hw_params,
@@ -8834,6 +8837,7 @@ static int scene_capture_dsp_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops capture_dsp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_capture_dsp_startup,
 	.shutdown = scene_capture_dsp_shutdown,
 	.hw_params = scene_capture_dsp_hw_params,
@@ -9023,6 +9027,7 @@ static int scene_recognise_capture_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops recognise_capture_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_recognise_capture_startup,
 	.shutdown = scene_recognise_capture_shutdown,
 	.hw_params = scene_recognise_capture_hw_params,
@@ -9219,6 +9224,7 @@ static int scene_fast_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops fast_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_fast_startup,
 	.shutdown = scene_fast_shutdown,
 	.hw_params = scene_fast_hw_params,
@@ -9399,6 +9405,7 @@ static int scene_offload_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops offload_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_offload_startup,
 	.shutdown = scene_offload_shutdown,
 	.hw_params = scene_offload_hw_params,
@@ -9576,6 +9583,7 @@ static int scene_offload_a2dp_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops offload_a2dp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_offload_a2dp_startup,
 	.shutdown = scene_offload_a2dp_shutdown,
 	.hw_params = scene_offload_a2dp_hw_params,
@@ -9754,6 +9762,7 @@ static int scene_pcm_a2dp_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops pcm_a2dp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_pcm_a2dp_startup,
 	.shutdown = scene_pcm_a2dp_shutdown,
 	.hw_params = scene_pcm_a2dp_hw_params,
@@ -9961,6 +9970,7 @@ static int scene_voice_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops voice_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_voice_startup,
 	.shutdown = scene_voice_shutdown,
 	.hw_params = scene_voice_hw_params,
@@ -10140,6 +10150,7 @@ static int scene_voice_capture_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops voice_capture_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_voice_capture_startup,
 	.shutdown = scene_voice_capture_shutdown,
 	.hw_params = scene_voice_capture_hw_params,
@@ -10316,6 +10327,7 @@ static int scene_voice_pcm_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops voice_pcm_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_voice_pcm_startup,
 	.shutdown = scene_voice_pcm_shutdown,
 	.hw_params = scene_voice_pcm_hw_params,
@@ -10529,6 +10541,7 @@ static int scene_voip_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops voip_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_voip_startup,
 	.shutdown = scene_voip_shutdown,
 	.hw_params = scene_voip_hw_params,
@@ -10734,6 +10747,7 @@ static int scene_loop_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops loop_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_loop_startup,
 	.shutdown = scene_loop_shutdown,
 	.hw_params = scene_loop_hw_params,
@@ -10929,6 +10943,7 @@ static int scene_fm_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops fm_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_fm_startup,
 	.shutdown = scene_fm_shutdown,
 	.hw_params = scene_fm_hw_params,
@@ -11124,6 +11139,7 @@ static int scene_bt_capture_trigger(struct snd_pcm_substream *substream,
 
 
 static struct snd_soc_dai_ops bt_capture_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_bt_capture_startup,
 	.shutdown = scene_bt_capture_shutdown,
 	.hw_params = scene_bt_capture_hw_params,
@@ -11305,6 +11321,7 @@ static int scene_fm_capture_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops fm_capture_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_fm_capture_startup,
 	.shutdown = scene_fm_capture_shutdown,
 	.hw_params = scene_fm_capture_hw_params,
@@ -11487,6 +11504,7 @@ static int scene_capture_fm_dsp_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops capture_fm_dsp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_capture_fm_dsp_startup,
 	.shutdown = scene_capture_fm_dsp_shutdown,
 	.hw_params = scene_capture_fm_dsp_hw_params,
@@ -11670,6 +11688,7 @@ static int scene_capture_btsco_dsp_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops capture_btsco_dsp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_capture_btsco_dsp_startup,
 	.shutdown = scene_capture_btsco_dsp_shutdown,
 	.hw_params = scene_capture_btsco_dsp_hw_params,
@@ -11865,6 +11884,7 @@ static int scene_fm_dsp_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops fm_dsp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_fm_dsp_startup,
 	.shutdown = scene_fm_dsp_shutdown,
 	.hw_params = scene_fm_dsp_hw_params,
@@ -12115,6 +12135,7 @@ static int scene_dump_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops vbc_dump_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_dump_startup,
 	.shutdown = scene_dump_shutdown,
 	.hw_params = scene_dump_hw_params,
@@ -12300,6 +12321,7 @@ static int scene_hfp_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops hfp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_hfp_startup,
 	.shutdown = scene_hfp_shutdown,
 	.hw_params = scene_hfp_hw_params,
@@ -12462,6 +12484,7 @@ static int scene_hifi_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops hifi_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_hifi_startup,
 	.shutdown = scene_hifi_shutdown,
 	.hw_params = scene_hifi_hw_params,
@@ -12624,6 +12647,7 @@ static int scene_hifi_fast_trigger(struct snd_pcm_substream *substream, int cmd,
 }
 
 static struct snd_soc_dai_ops hifi_fast_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_hifi_fast_startup,
 	.shutdown = scene_hifi_fast_shutdown,
 	.hw_params = scene_hifi_fast_hw_params,
@@ -12804,6 +12828,7 @@ static int scene_smtpa_fast_trigger(struct snd_pcm_substream *substream, int cmd
 }
 
 static struct snd_soc_dai_ops smtpa_fast_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_smtpa_fast_startup,
 	.shutdown = scene_smtpa_fast_shutdown,
 	.hw_params = scene_smtpa_fast_hw_params,
@@ -12984,6 +13009,7 @@ static int scene_vad_capture_dsp_trigger(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops vad_capture_dsp_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_vad_capture_dsp_startup,
 	.shutdown = scene_vad_capture_dsp_shutdown,
 	.hw_params = scene_vad_capture_dsp_hw_params,
@@ -13165,6 +13191,7 @@ static int scene_deepbuffer1_hw_free(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops fast_deepbuffer1_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_deepbuffer1_startup,
 	.shutdown = scene_deepbuffer1_shutdown,
 	.hw_params = scene_deepbuffer1_hw_params,
@@ -13346,6 +13373,7 @@ static int scene_deepbuffer2_hw_free(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops fast_deepbuffer2_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_deepbuffer2_startup,
 	.shutdown = scene_deepbuffer2_shutdown,
 	.hw_params = scene_deepbuffer2_hw_params,
@@ -13527,6 +13555,7 @@ static int scene_deepbuffer3_hw_free(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops fast_deepbuffer3_ops = {
+	.probe = sprd_dai_vbc_probe,
 	.startup = scene_deepbuffer3_startup,
 	.shutdown = scene_deepbuffer3_shutdown,
 	.hw_params = scene_deepbuffer3_hw_params,
@@ -13556,7 +13585,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 1: BE_DAI_ID_NORMAL_AP23_CODEC */
@@ -13579,7 +13607,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ap23_ops,
 	},
 	/* 2: BE_DAI_ID_CAPTURE_DSP_CODEC */
@@ -13594,7 +13621,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &capture_dsp_ops,
 	},
 	/* 3: BE_DAI_ID_FAST_P_CODEC */
@@ -13609,7 +13635,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_ops,
 	},
 	/* 4: BE_DAI_ID_OFFLOAD_CODEC */
@@ -13624,7 +13649,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &offload_ops,
 	},
 	/* 5: BE_DAI_ID_VOICE_CODEC */
@@ -13647,7 +13671,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 6: BE_DAI_ID_VOIP_CODEC */
@@ -13670,7 +13693,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 7: BE_DAI_ID_FM_CODEC */
@@ -13685,7 +13707,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_ops,
 	},
 	/* 8: BE_DAI_ID_LOOP_CODEC */
@@ -13708,7 +13729,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 9: BE_DAI_ID_FM_DSP_CODEC */
@@ -13723,7 +13743,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_dsp_ops,
 	},
 	/* 10: BE_DAI_ID_NORMAL_AP01_USB */
@@ -13746,7 +13765,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 11: BE_DAI_ID_NORMAL_AP23_USB */
@@ -13769,7 +13787,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 12: BE_DAI_ID_CAPTURE_DSP_USB */
@@ -13784,7 +13801,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &capture_dsp_ops,
 	},
 	/* 13: BE_DAI_ID_FAST_P_USB */
@@ -13799,7 +13815,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_ops,
 	},
 	/* 14: BE_DAI_ID_OFFLOAD_USB */
@@ -13814,7 +13829,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &offload_ops,
 	},
 	/* 15: BE_DAI_ID_VOICE_USB */
@@ -13837,7 +13851,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 16: BE_DAI_ID_VOIP_USB */
@@ -13860,7 +13873,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 17: BE_DAI_ID_FM_USB */
@@ -13875,7 +13887,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_ops,
 	},
 	/* 18: BE_DAI_ID_LOOP_USB */
@@ -13898,7 +13909,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 19: BE_DAI_ID_FM_DSP_USB */
@@ -13913,7 +13923,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_dsp_ops,
 	},
 	/* 20: BE_DAI_ID_OFFLOAD_A2DP */
@@ -13928,7 +13937,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &offload_a2dp_ops,
 	},
 	/* 21: BE_DAI_ID_PCM_A2DP */
@@ -13943,7 +13951,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &pcm_a2dp_ops,
 	},
 	/* 22: BE_DAI_ID_VOICE_BT */
@@ -13966,7 +13973,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 23: BE_DAI_ID_VOIP_BT */
@@ -13989,7 +13995,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 24: BE_DAI_ID_LOOP_BT */
@@ -14012,7 +14017,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 25: BE_DAI_ID_CAPTURE_BT */
@@ -14027,7 +14031,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &bt_capture_ops,
 	},
 	/* 26: BE_DAI_ID_VOICE_CAPTURE */
@@ -14042,7 +14045,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_capture_ops,
 	},
 	/* 27: BE_DAI_ID_FM_CAPTURE */
@@ -14057,7 +14059,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_capture_ops,
 	},
 	/* 28: BE_DAI_ID_CAPTURE_FM_DSP */
@@ -14072,7 +14073,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &capture_fm_dsp_ops,
 	},
 	/* 29: BE_DAI_ID_CAPTURE_DSP_BTSCO */
@@ -14087,7 +14087,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &capture_btsco_dsp_ops,
 	},
 	/* 30: BE_DAI_ID_DUMP */
@@ -14102,7 +14101,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &vbc_dump_ops,
 	},
 	/*
@@ -14139,7 +14137,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_ops,
 	},
 	/* 33: BE_DAI_ID_NORMAL_AP01_P_BTSCO */
@@ -14154,7 +14151,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 34: BE_DAI_ID_NORMAL_AP01_P_HIFI */
@@ -14169,7 +14165,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 35: BE_DAI_ID_NORMAL_AP23_HIFI */
@@ -14184,7 +14179,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ap23_ops,
 	},
 	/* 36: BE_DAI_ID_FAST_P_HIFI */
@@ -14199,7 +14193,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_ops,
 	},
 	/* 37: BE_DAI_ID_OFFLOAD_HIFI */
@@ -14214,7 +14207,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &offload_ops,
 	},
 	/* 38: BE_DAI_ID_VOICE_HIFI */
@@ -14229,7 +14221,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 39: BE_DAI_ID_VOIP_HIFI */
@@ -14244,7 +14235,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 40: BE_DAI_ID_FM_HIFI */
@@ -14259,7 +14249,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_ops,
 	},
 	/* 41: BE_DAI_ID_LOOP_HIFI */
@@ -14274,7 +14263,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 42: BE_DAI_ID_FM_DSP_HIFI */
@@ -14289,7 +14277,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_dsp_ops,
 	},
 	/* 43: BE_DAI_ID_HFP */
@@ -14312,7 +14299,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &hfp_ops,
 	},
 
@@ -14328,7 +14314,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &recognise_capture_ops,
 	},
 
@@ -14344,7 +14329,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_pcm_ops,
 	},
 
@@ -14360,7 +14344,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 47: BE_DAI_ID_NORMAL_AP23_SMTPA */
@@ -14375,7 +14358,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ap23_ops,
 	},
 	/* 48: BE_DAI_ID_FAST_P_SMTPA */
@@ -14390,7 +14372,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_ops,
 	},
 	/* 49: BE_DAI_ID_OFFLOAD_SMTPA */
@@ -14405,7 +14386,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &offload_ops,
 	},
 	/* 50: BE_DAI_ID_VOICE_SMTPA */
@@ -14420,7 +14400,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 51: BE_DAI_ID_VOIP_SMTPA */
@@ -14435,7 +14414,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 52: BE_DAI_ID_FM_SMTPA */
@@ -14450,7 +14428,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_ops,
 	},
 	/* 53: BE_DAI_ID_LOOP_SMTPA */
@@ -14465,7 +14442,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 54: BE_DAI_ID_FM_DSP_SMTPA */
@@ -14480,7 +14456,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_dsp_ops,
 	},
 	/* 55: BE_DAI_ID_HIFI_P */
@@ -14495,7 +14470,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &hifi_ops,
 	},
 
@@ -14511,7 +14485,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &hifi_fast_ops,
 	},
 
@@ -14527,7 +14500,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &smtpa_fast_ops,
 	},
 	/* 58: BE_DAI_ID_NORMAL_AP01_USB_MCDT */
@@ -14550,7 +14522,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 59: BE_DAI_ID_NORMAL_AP23_USB_MCDT */
@@ -14573,7 +14544,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 60: BE_DAI_ID_CAPTURE_DSP_USB_MCDT */
@@ -14588,7 +14558,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &capture_dsp_ops,
 	},
 	/* 61: BE_DAI_ID_FAST_P_USB_MCDT */
@@ -14603,7 +14572,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_ops,
 	},
 	/* 62: BE_DAI_ID_OFFLOAD_USB_MCDT */
@@ -14618,7 +14586,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &offload_ops,
 	},
 	/* 63: BE_DAI_ID_VOICE_USB_MCDT */
@@ -14641,7 +14608,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 64: BE_DAI_ID_VOIP_USB_MCDT */
@@ -14664,7 +14630,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 65: BE_DAI_ID_FM_USB_MCDT */
@@ -14679,7 +14644,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_ops,
 	},
 	/* 66: BE_DAI_ID_LOOP_USB_MCDT */
@@ -14702,7 +14666,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 67: BE_DAI_ID_FM_DSP_USB_MCDT */
@@ -14717,7 +14680,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fm_dsp_ops,
 	},
 	/* 68: BE_DAI_ID_VAD_CAPTURE_DSP */
@@ -14732,7 +14694,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &vad_capture_dsp_ops,
 	},
 		/* 69: BE_DAI_ID_SMARTPA_DEEPBUFFER */
@@ -14747,7 +14708,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &smtpa_fast_ops,
 	},
 		/*70: BE_DAI_ID_NORMAL_AP01_SIA9177 */
@@ -14762,7 +14722,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ops,
 	},
 	/* 71: BE_DAI_ID_NORMAL_AP23_SIA9177 */
@@ -14777,7 +14736,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &normal_ap23_ops,
 
 	},
@@ -14793,7 +14751,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &capture_dsp_ops,
 	},
 	/* 73: BE_DAI_ID_VOICE_SIA9177 */
@@ -14808,7 +14765,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voice_ops,
 	},
 	/* 74: BE_DAI_ID_VOIP_SIA9177 */
@@ -14823,7 +14779,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &voip_ops,
 	},
 	/* 75: BE_DAI_ID_LOOP_SIA9177 */
@@ -14838,7 +14793,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &loop_ops,
 	},
 	/* 69: BE_DAI_ID_SPATIAL_AUD */
@@ -14853,7 +14807,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_deepbuffer1_ops,
 	},
 	/* 70: BE_DAI_ID_DPBF_2 */
@@ -14868,7 +14821,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_deepbuffer2_ops,
 	},
 	/* 71: BE_DAI_ID_DPBF_3 */
@@ -14883,7 +14835,6 @@ static struct snd_soc_dai_driver vbc_dais[BE_DAI_ID_MAX] = {
 			.rate_max = 192000,
 			.formats = SPRD_VBC_DAI_PCM_FORMATS,
 		},
-		.probe = sprd_dai_vbc_probe,
 		.ops = &fast_deepbuffer3_ops,
 	},
  };
@@ -15044,15 +14995,13 @@ probe_err:
 	return ret;
 }
 
-static int vbc_drv_remove(struct platform_device *pdev)
+static void vbc_drv_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
 
 	sprd_vbc_codec_remove(pdev);
 	aud_ipc_ch_close(AMSG_CH_DSP_GET_PARAM_FROM_SMSG_NOREPLY);
 	aud_ipc_ch_close(AMSG_CH_VBC_CTL);
-
-	return 0;
 }
 
 #ifdef CONFIG_OF

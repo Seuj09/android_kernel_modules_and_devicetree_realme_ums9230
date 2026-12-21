@@ -561,7 +561,7 @@ exit:
 	return ret;
 }
 
-static int sprd_flash_remove(struct platform_device *pdev)
+static void sprd_flash_remove(struct platform_device *pdev)
 {
 	struct flash_device *flash_dev = platform_get_drvdata(pdev);
 
@@ -572,8 +572,6 @@ static int sprd_flash_remove(struct platform_device *pdev)
 	misc_deregister(&flash_dev->md);
 	platform_set_drvdata(pdev, NULL);
 	s_flash_dev = NULL;
-
-	return 0;
 }
 
 static struct platform_driver sprd_flash_drvier = {

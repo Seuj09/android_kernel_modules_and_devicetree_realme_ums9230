@@ -19,7 +19,11 @@ static struct sprd_tcp_ack_manage ack_manage;
 
 static void tcp_ack_timeout(struct timer_list *t_list)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct tcp_ack_info *ack_info = timer_container_of(ack_info, t_list, timer);
+#else
 	struct tcp_ack_info *ack_info = from_timer(ack_info, t_list, timer);
+#endif
 	struct sprd_msg *msg;
 
 	spin_lock_bh(&ack_info->lock);
@@ -222,7 +226,7 @@ static int tcp_ack_handle(struct sprd_msg *new_msg,
 			ack_info->drop_cnt = 0;
 			spin_unlock_bh(&ack_info->lock);
 			if (timer_pending(&ack_info->timer))
-				del_timer_sync(&ack_info->timer);
+				timer_delete_sync(&ack_info->timer);
 		}
 		return 0;
 	}
@@ -246,7 +250,7 @@ static int tcp_ack_handle(struct sprd_msg *new_msg,
 		spin_unlock_bh(&ack_info->lock);
 		if (quick_ack || ack_info->drop_cnt > tcp_ack_drop_cnt) {
 			if (timer_pending(&ack_info->timer))
-				del_timer_sync(&ack_info->timer);
+				timer_delete_sync(&ack_info->timer);
 			ack_info->drop_cnt = 0;
 			return 0;
 		}
@@ -366,5 +370,5 @@ void sc2332_tcp_ack_deinit(struct sprd_priv *priv)
 		usleep_range(2000, 2500);
 	}
 	for (i = 0; i < SPRD_TCP_ACK_NUM; i++)
-		del_timer_sync(&ack_m->ack_info[i].timer);
+		timer_delete_sync(&ack_m->ack_info[i].timer);
 }

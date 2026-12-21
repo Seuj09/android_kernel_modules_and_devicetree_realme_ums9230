@@ -1091,8 +1091,7 @@ static int sprd_sensor_core_module_init(void)
 	wake_lock_init(&p_data->wakelock, WAKE_LOCK_SUSPEND,
 		       "Camera Sensor Waklelock");
 		       */
-	p_data->ws = wakeup_source_create("Camera Sensor Wakeup Source");
-	wakeup_source_add(p_data->ws);
+	p_data->ws = wakeup_source_register(NULL, "Camera Sensor Wakeup Source");
 
 	atomic_set(&p_data->total_users, 0);
 	sprd_sensor_register_driver();
@@ -1135,8 +1134,7 @@ static void sprd_sensor_core_module_exit(void)
 	if (p_data) {
 		mutex_destroy(&p_data->sensor_id_lock);
 		mutex_destroy(&vga_sensor_mutex);
-		wakeup_source_remove(p_data->ws);
-		wakeup_source_destroy(p_data->ws);
+		wakeup_source_unregister(p_data->ws);
 		kfree(p_data);
 		p_data = NULL;
 	}

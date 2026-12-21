@@ -27,7 +27,8 @@
 #include <linux/vmalloc.h>
 #include <linux/atomic.h>
 #ifdef CONFIG_OF
-#include <linux/of_device.h>  
+#include <linux/of.h>
+#include <linux/of_device.h>
 #endif
 #include <linux/compat.h>
 #include <linux/tty_flip.h>
@@ -2645,6 +2646,45 @@ static int sprd_mtty_probe(struct platform_device *pdev)
 }
 
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0)
+static void sprd_mtty_remove(struct platform_device *pdev)
+{
+    struct mtty_match_data *p_match_data;
+    struct device_node *np = pdev->dev.of_node;
+    const struct of_device_id *of_id =
+        of_match_node(mtty_global_match_table, np);
+
+    if (!of_id) {
+        pr_info("%s not find matched id!", __func__);
+        return;
+    }
+
+    p_match_data = (struct mtty_match_data *)of_id->data;
+    if (!p_match_data) {
+        pr_info("%s not find matched data!", __func__);
+        return;
+    }
+
+    pr_info("%s %s %d.\n", __func__, of_id->compatible, p_match_data->hw_type);
+
+    if (p_match_data->hw_type == SPRD_HW_SC2332_SIPC) {
+        mtty_sipc_remove(pdev);
+        return;
+    }
+    if (p_match_data->hw_type == SPRD_HW_SC2355_SIPC2) {
+        mtty_sipc2_remove(pdev);
+        return;
+    }
+    if (p_match_data->hw_type == SPRD_HW_SC2355_SDIO) {
+        mtty_sdio_remove(pdev);
+        return;
+    }
+    if (p_match_data->hw_type == SPRD_HW_SC2355_PCIE) {
+        mtty_pcie_remove(pdev);
+        return;
+    }
+}
+#else
 static int sprd_mtty_remove(struct platform_device *pdev){
     struct mtty_match_data *p_match_data;
     struct device_node *np = pdev->dev.of_node;
@@ -2678,6 +2718,7 @@ static int sprd_mtty_remove(struct platform_device *pdev){
     }
     return -EINVAL;
 }
+#endif
 
 static struct platform_driver sprd_mtty_driver = {
     .probe = sprd_mtty_probe,

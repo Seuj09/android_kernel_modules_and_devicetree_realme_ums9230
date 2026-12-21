@@ -153,10 +153,8 @@ int  bluesleep_init(void)
     }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-    tx_wakelock = wakeup_source_create("BT_TX_wakelock");
-    rx_wakelock = wakeup_source_create("BT_RX_wakelock");
-        wakeup_source_add(tx_wakelock);
-        wakeup_source_add(rx_wakelock);
+    tx_wakelock = wakeup_source_register(NULL, "BT_TX_wakelock");
+    rx_wakelock = wakeup_source_register(NULL, "BT_RX_wakelock");
 #else
     wakeup_source_init(tx_wakelock, "BT_TX_wakelock");
     wakeup_source_init(rx_wakelock, "BT_RX_wakelock");
@@ -178,10 +176,8 @@ void  bluesleep_exit(void)
     remove_proc_entry("sleep", bluetooth_dir);
     remove_proc_entry("bluetooth", 0);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-        wakeup_source_remove(tx_wakelock);
-        wakeup_source_remove(rx_wakelock);
-        wakeup_source_destroy(tx_wakelock);
-        wakeup_source_destroy(rx_wakelock);
+        wakeup_source_unregister(tx_wakelock);
+        wakeup_source_unregister(rx_wakelock);
 #else
     wakeup_source_trash(tx_wakelock);
     wakeup_source_trash(rx_wakelock);

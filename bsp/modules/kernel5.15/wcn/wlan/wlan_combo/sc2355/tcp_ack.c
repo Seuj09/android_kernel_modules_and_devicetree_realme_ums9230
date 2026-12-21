@@ -25,7 +25,11 @@
 
 static void tcp_ack_timeout(struct timer_list *t)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct tcp_ack_info *ack_info = timer_container_of(ack_info, t, timer);
+#else
 	struct tcp_ack_info *ack_info = from_timer(ack_info, t, timer);
+#endif
 	struct sprd_msg *msg;
 	struct sprd_tcp_ack_manage *ack_m = NULL;
 
@@ -384,7 +388,7 @@ static int tcp_ack_handle(struct sprd_msg *new_msg,
 			if (ack_info->msg) {
 				drop_msg = ack_info->msg;
 				ack_info->msg = NULL;
-				del_timer(&ack_info->timer);
+				timer_delete(&ack_info->timer);
 			}
 
 			ack_info->in_send_msg = NULL;
@@ -417,7 +421,7 @@ static int tcp_ack_handle(struct sprd_msg *new_msg,
 				  atomic_read(&ack_m->max_drop_cnt))) {
 			ack_info->drop_cnt = 0;
 			ack_info->in_send_msg = new_msg;
-			del_timer(&ack_info->timer);
+			timer_delete(&ack_info->timer);
 		} else {
 			ret = 1;
 			ack_info->msg = new_msg;
@@ -453,7 +457,7 @@ struct sprd_msg *tcp_ack_delay(struct sprd_tcp_ack_manage *ack_m)
 			write_seqlock_bh(&ack_m->ack_info[i].seqlock);
 			drop_msg = ack_m->ack_info[i].msg;
 			ack_m->ack_info[i].msg = NULL;
-			del_timer(&ack_m->ack_info[i].timer);
+			timer_delete(&ack_m->ack_info[i].timer);
 			write_sequnlock_bh(&ack_m->ack_info[i].seqlock);
 		}
 	}
@@ -624,7 +628,7 @@ void sc2355_tcp_ack_deinit(struct sprd_priv *priv)
 		drop_msg = NULL;
 
 		write_seqlock_bh(&ack_m->ack_info[i].seqlock);
-		del_timer(&ack_m->ack_info[i].timer);
+		timer_delete(&ack_m->ack_info[i].timer);
 		drop_msg = ack_m->ack_info[i].msg;
 		ack_m->ack_info[i].msg = NULL;
 		write_sequnlock_bh(&ack_m->ack_info[i].seqlock);

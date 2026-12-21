@@ -1018,9 +1018,9 @@ int sc2355_tx_free_sipc_data(unsigned char *data)
 		 tx_mgmt->txc_num, tx_mgmt->tx_num);
 
 	if (printk_timed_ratelimit(&caller_jiffies, 1000)) {
-		wl_info("%s, free_num: %d, to_free_list num: %d\n",
-			__func__, data_num,
-			atomic_read(&tx_mgmt->xmit_msg_list.free_num));
+		pr_debug("%s, free_num: %d, to_free_list num: %d\n",
+			 __func__, data_num,
+			 atomic_read(&tx_mgmt->xmit_msg_list.free_num));
 	}
 
 	pos = (unsigned char (*)[5])(txc_addr + 1);
@@ -1117,8 +1117,8 @@ int sc2355_sipc_tx_cmd_pop_list(int channel, struct mbuf_t *head,
 	}
 
 	tx_mgmt->cmd_poped += num;
-	wl_info("tx_cmd_pop num: %d,cmd_poped=%d, cmd_send=%d\n",
-		num, tx_mgmt->cmd_poped, tx_mgmt->cmd_send);
+	pr_debug("tx_cmd_pop num: %d,cmd_poped=%d, cmd_send=%d\n",
+		 num, tx_mgmt->cmd_poped, tx_mgmt->cmd_send);
 	sprdwcn_bus_list_free(channel, head, tail, num);
 
 	return 0;
@@ -1396,10 +1396,10 @@ int sc2355_sipc_fc_get_send_num(struct sprd_hif *hif,
 
 	free_num = atomic_read(&tx_mgmt->xmit_msg_list.free_num);
 	if (printk_timed_ratelimit(&caller_jiffies, 1000)) {
-		wl_info("%s, free_num=%d, data_num=%d\n", __func__,
-			free_num, data_num);
+		pr_debug("%s, free_num=%d, data_num=%d\n", __func__,
+			 free_num, data_num);
 		if (list_empty(&tx_mgmt->xmit_msg_list.to_free_list))
-			wl_info("%s: to free list empty\n", __func__);
+			pr_debug("%s: to free list empty\n", __func__);
 	}
 
 	if (data_num >= tx_buf_max) {
@@ -1434,10 +1434,10 @@ int sc2355_sipc_fc_test_send_num(struct sprd_hif *hif,
 
         free_num = atomic_read(&tx_mgmt->xmit_msg_list.free_num);
         if (printk_timed_ratelimit(&caller_jiffies, 1000)) {
-                wl_info("%s, free_num=%d, data_num=%d\n", __func__,
-                        free_num, data_num);
+                pr_debug("%s, free_num=%d, data_num=%d\n", __func__,
+                         free_num, data_num);
                 if (list_empty(&tx_mgmt->xmit_msg_list.to_free_list))
-                        wl_info("%s: to free list empty\n", __func__);
+                        pr_debug("%s: to free list empty\n", __func__);
         }
 
         if (data_num >= tx_buf_max) {

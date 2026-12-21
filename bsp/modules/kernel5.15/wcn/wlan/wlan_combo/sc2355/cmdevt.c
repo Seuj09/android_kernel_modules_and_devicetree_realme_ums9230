@@ -1114,8 +1114,7 @@ void sc2355_cmd_init(struct sprd_cmd *cmd)
 	cmd->data = NULL;
 	spin_lock_init(&cmd->lock);
 	mutex_init(&cmd->cmd_lock);
-	cmd->wake_lock = wakeup_source_create("Wi-Fi_cmd_wakelock");
-	wakeup_source_add(cmd->wake_lock);
+	cmd->wake_lock = wakeup_source_register(NULL, "Wi-Fi_cmd_wakelock");
 	init_completion(&cmd->completed);
 	cmd->init_ok = 1;
 }
@@ -1138,7 +1137,7 @@ void sc2355_cmd_deinit(struct sprd_cmd *cmd)
 	}
 	cmdevt_clean_cmd(cmd);
 	mutex_destroy(&cmd->cmd_lock);
-	wakeup_source_remove(cmd->wake_lock);
+	wakeup_source_unregister(cmd->wake_lock);
 }
 
 /*Commands to sync API version with firmware*/
@@ -4138,7 +4137,11 @@ static void cmdevt_report_chan_changed_evt(struct sprd_vif *vif, u8 *data, u16 l
 			/* we will be active on the channel */
 			cfg80211_chandef_create(&chandef, ch,
 						NL80211_CHAN_HT20);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 9, 0))
+			wiphy_lock(wiphy);
+			cfg80211_ch_switch_notify(vif->ndev, &chandef, 0);
+			wiphy_unlock(wiphy);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 			wiphy_lock(wiphy);
 			cfg80211_ch_switch_notify(vif->ndev, &chandef, 0, 0);
 			wiphy_unlock(wiphy);
@@ -4289,7 +4292,10 @@ unsigned short sc2355_rx_evt_process(struct sprd_priv *priv, u8 *msg)
 
 	if (hdr->cmd_id == EVT_SDIO_FLOWCON)
 		return plen;
-	wl_info("cid %d rx[%s]len: %d,rsp_n=%d\n", ctx_id, evt_str, plen, hdr->rsp_cnt);
+	if (hdr->cmd_id == EVT_WFD_MIB_CNT)
+		pr_debug("cid %d rx[%s]len: %d,rsp_n=%d\n", ctx_id, evt_str, plen, hdr->rsp_cnt);
+	else
+		wl_info("cid %d rx[%s]len: %d,rsp_n=%d\n", ctx_id, evt_str, plen, hdr->rsp_cnt);
 
 	if (plen < sizeof(struct sprd_cmd_hdr)) {
 		wl_err("%s plen is invalid!\n", __func__);

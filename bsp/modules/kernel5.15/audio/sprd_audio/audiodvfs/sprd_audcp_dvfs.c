@@ -1853,13 +1853,11 @@ static int audcp_dvfs_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int audcp_dvfs_remove(struct platform_device *pdev)
+static void audcp_dvfs_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 
 	sysfs_remove_groups(&dev->kobj, audcp_groups);
-
-	return 0;
 }
 
 static const struct of_device_id audcp_dvfs_match[] = {

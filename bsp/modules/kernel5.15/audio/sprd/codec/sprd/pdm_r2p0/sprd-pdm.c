@@ -556,7 +556,7 @@ static int pdm_soc_probe(struct snd_soc_component *codec)
 		return -EINVAL;
 	}
 
-	dapm->idle_bias_off = 1;
+	snd_soc_dapm_set_idle_bias(dapm, false);
 
 	snd_soc_dapm_ignore_suspend(dapm, "PDM-DMIC");
 	snd_soc_dapm_ignore_suspend(dapm, "PDM DMIC Pin");
@@ -966,7 +966,7 @@ static int pdm_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int pdm_remove(struct platform_device *pdev)
+static void pdm_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	int ret;
@@ -977,7 +977,6 @@ static int pdm_remove(struct platform_device *pdev)
 	ret = aud_ipc_ch_close(AMSG_CH_MISC);
 	if (ret < 0)
 		pr_err("Failed to close AMSG_CH_MISC channel\n");
-	return 0;
 }
 
 static struct platform_driver pdm_driver = {

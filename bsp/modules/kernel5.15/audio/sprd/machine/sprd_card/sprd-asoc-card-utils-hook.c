@@ -324,7 +324,7 @@ static int sprd_asoc_card_parse_hook(struct device *dev,
 			continue;
 		}
 
-		ret = of_get_named_gpio_flags(np, prop_pa_gpio, i, NULL);
+		ret = of_get_named_gpio(np, prop_pa_gpio, i);
 		if (ret < 0) {
 			dev_err(dev, "Get gpio failed:%d!\n", ret);
 			ext_hook->ext_ctrl[ext_ctrl_type] = NULL;
@@ -339,9 +339,8 @@ static int sprd_asoc_card_parse_hook(struct device *dev,
 			pr_info("Gpio[%d] will be requested by sipa driver owi,\n",hook_spk_priv.gpio[ext_ctrl_type]);
 			continue;
 		}
-		gpio_flag = GPIOF_DIR_OUT;
-		gpio_flag |= ext_hook_arr[hook_sel].en_level ?
-			GPIOF_INIT_HIGH : GPIOF_INIT_LOW;
+		gpio_flag = ext_hook_arr[hook_sel].en_level ?
+			GPIOF_OUT_INIT_HIGH : GPIOF_OUT_INIT_LOW;
 		ret = gpio_request_one(hook_spk_priv.gpio[ext_ctrl_type],
 				       gpio_flag, NULL);
 		dev_info(dev, "Gpio request[%d] ret:%d! hook_p = %p, ext_ctrl_p = %p \n",

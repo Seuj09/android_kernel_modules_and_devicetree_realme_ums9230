@@ -2150,8 +2150,7 @@ int sipa_pending_actions(sipa_dev_t *si_pa)
 }
 
 int sipa_i2c_probe(
-	struct i2c_client *client,
-	const struct i2c_device_id *id)
+	struct i2c_client *client)
 {
 	sipa_dev_t *si_pa = NULL;
 	struct device_node	*sipa_of_node = NULL;
@@ -2490,7 +2489,7 @@ static int sipa_request_gpio_resource(sipa_dev_t *si_pa){
 	int ret = 0;
 	bool id_pin_requested = false;
 	if (1 == si_pa->en_dyn_id) {
-		unsigned long gpio_flag = GPIOF_DIR_IN;
+		unsigned long gpio_flag = GPIOF_IN;
 
 		ret = gpio_request_one(si_pa->id_pin, gpio_flag, "si_pa_id");
 		if(ret){
@@ -2508,7 +2507,7 @@ static int sipa_request_gpio_resource(sipa_dev_t *si_pa){
 			return ret;
 	}
 	if(0 == si_pa->disable_pin){
-		unsigned long gpio_flag = GPIOF_DIR_OUT | GPIOF_INIT_LOW ;
+		unsigned long gpio_flag = GPIOF_OUT_INIT_LOW;
 		ret = gpio_request_one(si_pa->owi_pin, gpio_flag, "si_pa_owi");
 		if(ret){
 			pr_err("[  err][%s] %s: si_pa_owi_pin request failed:%d \r\n",
@@ -2693,7 +2692,7 @@ out0:
 	return ret;
 }
 
-static int sipa_remove(struct platform_device *pdev)
+static void sipa_remove(struct platform_device *pdev)
 {
 	int ret = 0;
 	sipa_dev_t *si_pa = NULL;
@@ -2702,7 +2701,7 @@ static int sipa_remove(struct platform_device *pdev)
 
 	si_pa = (sipa_dev_t *)dev_get_drvdata(&pdev->dev);
 	if (NULL == si_pa)
-		return 0;
+		return;
 
 #ifdef LOAD_FW_BY_DELAY_WORK
 	cancel_delayed_work_sync(&si_pa->fw_load_work);
@@ -2721,8 +2720,6 @@ static int sipa_remove(struct platform_device *pdev)
 	si_pa->pdev = NULL;
 
 	put_sipa_dev(si_pa);
-
-	return 0;
 }
 
 static void sipa_shutdown(struct platform_device *pdev)

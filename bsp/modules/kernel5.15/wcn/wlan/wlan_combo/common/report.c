@@ -15,7 +15,7 @@ void sprd_report_scan_done(struct sprd_vif *vif, bool abort)
 
 	if (priv->scan_vif && priv->scan_vif == vif) {
 		if (timer_pending(&priv->scan_timer))
-			del_timer_sync(&priv->scan_timer);
+			timer_delete_sync(&priv->scan_timer);
 
 		spin_lock_bh(&priv->scan_lock);
 		if (priv->scan_request) {
@@ -79,10 +79,18 @@ void sprd_report_softap(struct sprd_vif *vif, u8 is_connect, u8 *addr,
 			netif_carrier_on(vif->ndev);
 			netif_wake_queue(vif->ndev);
 		}
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+		cfg80211_new_sta(&vif->wdev, addr, &sinfo, GFP_KERNEL);
+#else
 		cfg80211_new_sta(vif->ndev, addr, &sinfo, GFP_KERNEL);
+#endif
 		netdev_info(vif->ndev, "New station (%pM) connected\n", addr);
 	} else {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+		cfg80211_del_sta(&vif->wdev, addr, GFP_KERNEL);
+#else
 		cfg80211_del_sta(vif->ndev, addr, GFP_KERNEL);
+#endif
 		netdev_info(vif->ndev, "The station (%pM) disconnected\n",
 			    addr);
 	}

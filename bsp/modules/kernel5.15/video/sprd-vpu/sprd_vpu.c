@@ -30,7 +30,6 @@
 #include <linux/wait.h>
 #include <linux/notifier.h>
 #include <linux/compat.h>
-#include <linux/pm_wakeup.h>
 #include "sprd_vpu.h"
 #include "vpu_drv.h"
 #include "sprd_dvfs_vsp.h"
@@ -695,8 +694,7 @@ static int vpu_probe(struct platform_device *pdev)
 
 	sema_init(&vpu_core->vpu_mutex, 1);
 	mutex_init(&vpu_core->map_lock);
-	vpu_core->vpu_wakelock = wakeup_source_create(vpu_core->p_data->name);
-	wakeup_source_add(vpu_core->vpu_wakelock);
+	vpu_core->vpu_wakelock = wakeup_source_register(dev, vpu_core->p_data->name);
 	init_waitqueue_head(&vpu_core->wait_queue_work);
 	vpu_core->condition_work = 0;
 	INIT_LIST_HEAD(&vpu_core->map_list);
@@ -709,6 +707,7 @@ static int vpu_probe(struct platform_device *pdev)
 	ret = misc_register(&vpu_core->mdev);
 	if (ret) {
 		dev_err(&pdev->dev, "vpu misc_register failed\n");
+		wakeup_source_unregister(vpu_core->vpu_wakelock);
 		return ret;
 	}
 
@@ -724,6 +723,7 @@ static int vpu_probe(struct platform_device *pdev)
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to request 'vpu_core' IRQ: %d\n", ret);
 		misc_deregister(&vpu_core->mdev);
+		wakeup_source_unregister(vpu_core->vpu_wakelock);
 		return ret;
 	}
 
@@ -735,13 +735,15 @@ static int vpu_probe(struct platform_device *pdev)
 
 }
 
-static int vpu_remove(struct platform_device *pdev)
+static void vpu_remove(struct platform_device *pdev)
 {
 	struct vpu_platform_data *data = platform_get_drvdata(pdev);
 
 	misc_deregister(&data->mdev);
-
-	return 0;
+	if (data && data->vpu_wakelock) {
+		wakeup_source_unregister(data->vpu_wakelock);
+		data->vpu_wakelock = NULL;
+	}
 }
 
 static int vpu_suspend(struct device *dev)
@@ -776,4 +778,4 @@ module_platform_driver(vpu_driver);
 MODULE_AUTHOR("UNISOC Codec driver team");
 MODULE_DESCRIPTION("UNISOC VPU Driver");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

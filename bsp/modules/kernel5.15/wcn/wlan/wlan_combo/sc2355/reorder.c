@@ -80,7 +80,7 @@ static inline void reorder_mod_timer(struct rx_ba_node *ba_node)
 		mod_timer(&ba_node->reorder_timer,
 			  jiffies + RX_BA_LOSS_RECOVERY_TIMEOUT);
 	} else {
-		del_timer(&ba_node->reorder_timer);
+		timer_delete(&ba_node->reorder_timer);
 		ba_node->timeout_cnt = 0;
 	}
 }
@@ -455,7 +455,7 @@ static void reorder_msdu_process(struct rx_ba_entry *ba_entry,
 		} else if (unlikely(!ba_node_desc->buff_cnt)) {
 			/* Should never happen */
 			reorder_check_ba_node(ba_node);
-			del_timer(&ba_node->reorder_timer);
+			timer_delete(&ba_node->reorder_timer);
 			ba_node->timeout_cnt = 0;
 		}
 	} else {
@@ -594,7 +594,7 @@ static void reorder_del_ba_node(struct rx_ba_entry *ba_entry,
 		return;
 
 	wl_info("%s lut_idx-tid %u-%u\n", __func__, sta_lut_index, tid);
-	del_timer_sync(&ba_node->reorder_timer);
+	timer_delete_sync(&ba_node->reorder_timer);
 	spin_lock_bh(&ba_node->ba_node_lock);
 	ba_node_desc = ba_node->rx_ba;
 	ba_node->active = 0;
@@ -777,7 +777,11 @@ reorder_get_first_seqno_in_buff(struct rx_ba_node_desc *ba_node_desc)
 
 static void reorder_ba_timeout(struct timer_list *t)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct rx_ba_node *ba_node = timer_container_of(ba_node, t, reorder_timer);
+#else
 	struct rx_ba_node *ba_node = from_timer(ba_node, t, reorder_timer);
+#endif
 	struct rx_ba_entry *ba_entry = ba_node->ba_entry;
 	struct rx_ba_node_desc *ba_node_desc = ba_node->rx_ba;
 	struct rx_mgmt *rx_mgmt = container_of(ba_entry,
@@ -991,7 +995,7 @@ void sc2355_reorder_deinit(struct rx_ba_entry *ba_entry)
 			continue;
 
 		hlist_for_each_entry_safe(ba_node, node, head, hlist) {
-			del_timer_sync(&ba_node->reorder_timer);
+			timer_delete_sync(&ba_node->reorder_timer);
 			spin_lock_bh(&ba_node->ba_node_lock);
 			ba_node->active = 0;
 			reorder_flush_buffer(ba_node->rx_ba);

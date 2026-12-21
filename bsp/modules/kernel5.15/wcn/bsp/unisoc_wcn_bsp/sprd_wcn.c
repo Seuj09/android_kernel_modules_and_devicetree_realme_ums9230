@@ -34,6 +34,7 @@
 #include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/spinlock.h>
+#include <linux/version.h>
 #include "wcn_bus.h"
 #include "sprd_wcn.h"
 #include "./sipc/wcn_sipc.h"
@@ -261,6 +262,31 @@ static int sprd_wcn_probe(struct platform_device *pdev)
 	}
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0)
+static void sprd_wcn_remove(struct platform_device *pdev)
+{
+	struct wcn_match_data *p_match_data;
+	struct device_node *np = pdev->dev.of_node;
+	const struct of_device_id *of_id =
+		of_match_node(wcn_global_match_table, np);
+
+	if (!of_id) {
+		pr_info("%s not find matched id!", __func__);
+		return;
+	}
+
+	p_match_data = (struct wcn_match_data *)of_id->data;
+	if (!p_match_data) {
+		pr_info("%s not find matched data!", __func__);
+		return;
+	}
+
+	if (p_match_data->unisoc_wcn_integrated)
+		wcn_remove(pdev);
+	else
+		marlin_remove(pdev);
+}
+#else
 static int sprd_wcn_remove(struct platform_device *pdev)
 {
 	struct wcn_match_data *p_match_data;
@@ -284,6 +310,7 @@ static int sprd_wcn_remove(struct platform_device *pdev)
 	else
 		return marlin_remove(pdev);
 }
+#endif
 
 static void sprd_wcn_shutdown(struct platform_device *pdev)
 {

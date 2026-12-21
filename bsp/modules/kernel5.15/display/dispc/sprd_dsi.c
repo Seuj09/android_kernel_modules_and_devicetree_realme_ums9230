@@ -367,6 +367,35 @@ void sprd_dsi_encoder_disable_force(struct drm_crtc *crtc)
 	mutex_unlock(&dsi->lock);
 }
 
+void sprd_dsi_handover_disable(struct sprd_dsi *dsi)
+{
+	struct sprd_panel *panel;
+
+	if (!dsi)
+		return;
+
+	mutex_lock(&dsi->lock);
+	if (!dsi->ctx.enabled) {
+		mutex_unlock(&dsi->lock);
+		return;
+	}
+
+	if (dsi->panel) {
+		panel = container_of(dsi->panel, struct sprd_panel, base);
+		if (panel->esd_work_pending) {
+			cancel_delayed_work_sync(&panel->esd_work);
+			panel->esd_work_pending = false;
+		}
+	}
+
+	umb9230s_disable(dsi->umb9230s);
+	if (dsi->phy)
+		sprd_dphy_disable(dsi->phy);
+	sprd_dsi_disable(dsi);
+	dsi->ctx.enabled = false;
+	mutex_unlock(&dsi->lock);
+}
+
 static void sprd_dsi_encoder_mode_set(struct drm_encoder *encoder,
 				 struct drm_display_mode *mode,
 				 struct drm_display_mode *adj_mode)

@@ -747,7 +747,7 @@ static void normal_dma_protect_spin_lock(
 	struct audio_pm_dma *pm_dma;
 
 	pm_dma = get_pm_dma();
-	if (sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id,
+	if (sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id,
 		substream->stream))
 		spin_lock(&pm_dma->pm_splk_dma_prot);
 }
@@ -759,7 +759,7 @@ static void normal_dma_protect_spin_unlock(
 	struct audio_pm_dma *pm_dma;
 
 	pm_dma = get_pm_dma();
-	if (sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id,
+	if (sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id,
 		substream->stream))
 		spin_unlock(&pm_dma->pm_splk_dma_prot);
 }
@@ -771,7 +771,7 @@ static void normal_dma_protect_mutex_lock(
 	struct audio_pm_dma *pm_dma;
 
 	pm_dma = get_pm_dma();
-	if (sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id,
+	if (sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id,
 		substream->stream))
 		mutex_lock(&pm_dma->pm_mtx_dma_prot);
 }
@@ -783,7 +783,7 @@ static void normal_dma_protect_mutex_unlock(
 	struct audio_pm_dma *pm_dma;
 
 	pm_dma = get_pm_dma();
-	if (sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id,
+	if (sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id,
 		substream->stream))
 		mutex_unlock(&pm_dma->pm_mtx_dma_prot);
 }
@@ -835,13 +835,13 @@ static int sprd_pcm_open(struct snd_soc_component *component, struct snd_pcm_sub
 
 	pm_dma = get_pm_dma();
 
-	pr_info("%s %s Open %s\n", __func__, sprd_dai_pcm_name(asoc_rtd_to_cpu(srtd, 0)),
+	pr_info("%s %s Open %s\n", __func__, sprd_dai_pcm_name(snd_soc_rtd_to_cpu(srtd, 0)),
 			PCM_DIR_NAME(substream->stream));
 
-	if (sprd_is_i2s_or_tdm(asoc_rtd_to_cpu(srtd, 0))) {
+	if (sprd_is_i2s_or_tdm(snd_soc_rtd_to_cpu(srtd, 0))) {
 		snd_soc_set_runtime_hwparams(substream, &sprd_i2s_pcm_hardware);
-		if (asoc_rtd_to_cpu(srtd, 0)->driver->id == I2S_MAGIC_ID) {
-			config = sprd_i2s_dai_to_config(asoc_rtd_to_cpu(srtd, 0));
+		if (snd_soc_rtd_to_cpu(srtd, 0)->driver->id == I2S_MAGIC_ID) {
+			config = sprd_i2s_dai_to_config(snd_soc_rtd_to_cpu(srtd, 0));
 			if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 				burst_len = I2S_FIFO_DEPTH - config->tx_watermark;
 			else
@@ -849,7 +849,7 @@ static int sprd_pcm_open(struct snd_soc_component *component, struct snd_pcm_sub
 			burst_len <<= config->byte_per_chan;
 			hw_chan = 1;
 		} else {
-			tdmconf = sprd_tdm_dai_to_config(asoc_rtd_to_cpu(srtd, 0));
+			tdmconf = sprd_tdm_dai_to_config(snd_soc_rtd_to_cpu(srtd, 0));
 			if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 				burst_len = TDM_FIFO_DEPTH - tdmconf->tx_watermark;
 			else
@@ -857,7 +857,7 @@ static int sprd_pcm_open(struct snd_soc_component *component, struct snd_pcm_sub
 			burst_len <<= tdmconf->byte_per_chan;
 			hw_chan = 1;
 		}
-	} else if (be_rtd && asoc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX) {
+	} else if (be_rtd && snd_soc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX) {
 		snd_soc_set_runtime_hwparams(substream, &sprd_i2s_pcm_hardware);
 		burst_len = 0xc0 * 4;
 		hw_chan = 1;
@@ -899,7 +899,7 @@ static int sprd_pcm_open(struct snd_soc_component *component, struct snd_pcm_sub
 	runtime->private_data = rtd;
 	mutex_lock(&pm_dma->pm_mtx_cnt);
 	/* dma related need to access audio dsp sys */
-	if (!is_no_pcm_dai(asoc_rtd_to_cpu(srtd, 0)->id)) {
+	if (!is_no_pcm_dai(snd_soc_rtd_to_cpu(srtd, 0)->id)) {
 		ret = pm_runtime_get_sync(g_dev);
 		if (ret < 0) {
 			mutex_unlock(&pm_dma->pm_mtx_cnt);
@@ -909,20 +909,20 @@ static int sprd_pcm_open(struct snd_soc_component *component, struct snd_pcm_sub
 		}
 		rtd->is_access_enabled = true;
 	}
-	if (!sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id,
+	if (!sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id,
 		substream->stream))
 		pm_dma->no_pm_cnt++;
 	else
 		pm_dma->normal_rtd = rtd;
 	mutex_unlock(&pm_dma->pm_mtx_cnt);
-	if (is_no_pcm_dai(asoc_rtd_to_cpu(srtd, 0)->id)) {
+	if (is_no_pcm_dai(snd_soc_rtd_to_cpu(srtd, 0)->id)) {
 		ret = 0;
 		goto out;
 	}
 
 	ret = -ENOMEM;
 	size_inout = runtime->hw.periods_max * sizeof(struct sprd_dma_cfg);
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		rtd->dma_cfg_phy[0] =
@@ -949,7 +949,7 @@ static int sprd_pcm_open(struct snd_soc_component *component, struct snd_pcm_sub
 	memset_io(rtd->dma_cfg_virt[0], 0, size_inout);
 	size_inout = runtime->hw.periods_max *
 		sizeof(struct sprd_dma_cfg);
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		rtd->dma_cfg_phy[1] =
@@ -1035,7 +1035,7 @@ err:
 		audio_mem_unmap(rtd->dma_cfg_virt[0]);
 		rtd->dma_cfg_virt[0] = NULL;
 	}
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		if (rtd->dma_cfg_phy[0]) {
@@ -1055,7 +1055,7 @@ err:
 		audio_mem_unmap(rtd->dma_cfg_virt[1]);
 		rtd->dma_cfg_virt[1] = NULL;
 	}
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		if (rtd->dma_cfg_phy[1]) {
@@ -1076,7 +1076,7 @@ err:
 		audio_mem_unmap(substream->dma_buffer.area);
 		substream->dma_buffer.area = NULL;
 	}
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		if (substream->dma_buffer.addr) {
@@ -1105,13 +1105,13 @@ static int sprd_pcm_close(struct snd_soc_component *component, struct snd_pcm_su
 	struct audio_pm_dma *pm_dma;
 
 	pm_dma = get_pm_dma();
-	pr_info("%s %s Close %s\n", __func__, sprd_dai_pcm_name(asoc_rtd_to_cpu(srtd, 0)),
+	pr_info("%s %s Close %s\n", __func__, sprd_dai_pcm_name(snd_soc_rtd_to_cpu(srtd, 0)),
 			PCM_DIR_NAME(substream->stream));
 	if (!rtd)
 		return -EINVAL;
 
 	mutex_lock(&pm_dma->pm_mtx_cnt);
-	if (!sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id,
+	if (!sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id,
 		substream->stream)) {
 		if (--pm_dma->no_pm_cnt < 0) {
 			pr_warn("%s no_pm_cnt=%d\n",
@@ -1128,13 +1128,13 @@ static int sprd_pcm_close(struct snd_soc_component *component, struct snd_pcm_su
 	}
 	mutex_unlock(&pm_dma->pm_mtx_cnt);
 
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP23) {
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP23) {
 		pr_info("%s: AP23 for Aaudio\n", __func__);
 
 		snd_pcm_dmabuf_detach(substream);
 	}
 
-	if (is_no_pcm_dai(asoc_rtd_to_cpu(srtd, 0)->id)) {
+	if (is_no_pcm_dai(snd_soc_rtd_to_cpu(srtd, 0)->id)) {
 		devm_kfree(dev, rtd);
 		return 0;
 	}
@@ -1150,7 +1150,7 @@ static int sprd_pcm_close(struct snd_soc_component *component, struct snd_pcm_su
 		audio_mem_unmap(rtd->dma_cfg_virt[0]);
 		rtd->dma_cfg_virt[0] = NULL;
 	}
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		if (rtd->dma_cfg_phy[0]) {
@@ -1170,7 +1170,7 @@ static int sprd_pcm_close(struct snd_soc_component *component, struct snd_pcm_su
 		audio_mem_unmap(rtd->dma_cfg_virt[1]);
 		rtd->dma_cfg_virt[1] = NULL;
 	}
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		if (rtd->dma_cfg_phy[1]) {
@@ -1191,7 +1191,7 @@ static int sprd_pcm_close(struct snd_soc_component *component, struct snd_pcm_su
 		audio_mem_unmap(substream->dma_buffer.area);
 		substream->dma_buffer.area = NULL;
 	}
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 		is_normal_cap_use_iram()) {
 		if (substream->dma_buffer.addr) {
@@ -1226,7 +1226,7 @@ static void sprd_pcm_dma_buf_done(void *data)
 	if (!rtd->cb_called) {
 		rtd->cb_called = 1;
 		sp_asoc_pr_info("DMA Callback CALL cpu_dai->id =%d\n",
-				asoc_rtd_to_cpu(srtd, 0)->id);
+				snd_soc_rtd_to_cpu(srtd, 0)->id);
 	}
 
 	if (rtd->hw_chan == 1)
@@ -1288,7 +1288,7 @@ static enum AUDIO_MEM_TYPE_E sprd_pcm_get_transf_type(
 	 * from dma driver.
 	 */
 	if (type == DMA_TYPE_AGCP) {
-		if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+		if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 			substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 			is_normal_cap_use_iram())
 			return IRAM_NORMAL_C_DATA;
@@ -1435,10 +1435,10 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 	struct scatterlist *sg = NULL;
 	int p_wakeup = !(params->flags & SNDRV_PCM_HW_PARAMS_NO_PERIOD_WAKEUP);
 
-	if (be_rtd && asoc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX)
-		dma_data = snd_soc_dai_get_dma_data(asoc_rtd_to_cpu(be_rtd, 0), substream);
+	if (be_rtd && snd_soc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX)
+		dma_data = snd_soc_dai_get_dma_data(snd_soc_rtd_to_cpu(be_rtd, 0), substream);
 	else
-		dma_data = snd_soc_dai_get_dma_data(asoc_rtd_to_cpu(srtd, 0), substream);
+		dma_data = snd_soc_dai_get_dma_data(snd_soc_rtd_to_cpu(srtd, 0), substream);
 	if (!dma_data) {
 		pr_err("ERR: %s dma_data is NULL!\n", __func__);
 		return -EINVAL;
@@ -1448,22 +1448,22 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 	if (dma_data->use_mcdt == 1)
 		ch_cnt = 1;
 
-	if (sprd_is_i2s_or_tdm(asoc_rtd_to_cpu(srtd, 0))) {
+	if (sprd_is_i2s_or_tdm(snd_soc_rtd_to_cpu(srtd, 0))) {
 		u16 wm;
-		if (asoc_rtd_to_cpu(srtd, 0)->driver->id == I2S_MAGIC_ID) {
-			config = sprd_i2s_dai_to_config(asoc_rtd_to_cpu(srtd, 0));
+		if (snd_soc_rtd_to_cpu(srtd, 0)->driver->id == I2S_MAGIC_ID) {
+			config = sprd_i2s_dai_to_config(snd_soc_rtd_to_cpu(srtd, 0));
 			ch_cnt = rtd->hw_chan;
 			wm = is_playback ? (I2S_FIFO_DEPTH - config->tx_watermark) :
 				config->rx_watermark;
 			fragments_len = wm * dma_data->desc.datawidth;
 		} else {
-			tdmconf = sprd_tdm_dai_to_config(asoc_rtd_to_cpu(srtd, 0));
+			tdmconf = sprd_tdm_dai_to_config(snd_soc_rtd_to_cpu(srtd, 0));
 			ch_cnt = rtd->hw_chan;
 			wm = is_playback ? (TDM_FIFO_DEPTH - tdmconf->tx_watermark) :
 				tdmconf->rx_watermark;
 			fragments_len = wm * dma_data->desc.datawidth;
 		}
-	} else if (be_rtd && asoc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX) {
+	} else if (be_rtd && snd_soc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX) {
 		ch_cnt = rtd->hw_chan;
 		fragments_len =
 			dma_data->desc.fragmens_len * dma_data->desc.datawidth;
@@ -1504,7 +1504,7 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 			//cfg->config.step = dma_data->desc.des_step;
 			cfg->config.dst_port_window_size = dma_data->desc.des_step;
 			cfg->config.src_addr = dma_data->dev_paddr[i];
-			if (asoc_rtd_to_cpu(srtd, 0)->id ==
+			if (snd_soc_rtd_to_cpu(srtd, 0)->id ==
 				FE_DAI_ID_NORMAL_AP01 &&
 				substream->stream ==
 				SNDRV_PCM_STREAM_CAPTURE &&
@@ -1527,7 +1527,7 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 				0, SPRD_DMA_FRAG_REQ, SPRD_DMA_NO_INT);
 
 		cfg->ll_cfg.virt_addr = (unsigned long)(rtd->dma_cfg_virt[i]);
-		if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+		if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 			substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 			is_normal_cap_use_iram())
 			cfg->ll_cfg.phy_addr =
@@ -1565,7 +1565,7 @@ static int sprd_pcm_config_dma(struct snd_pcm_substream *substream,
 				sg_dma_address(sg) = audio_addr_ap2dsp(DDR32,
 					dma_buff_phys[i], 0);
 			else {
-				if (asoc_rtd_to_cpu(srtd, 0)->id ==
+				if (snd_soc_rtd_to_cpu(srtd, 0)->id ==
 						FE_DAI_ID_NORMAL_AP01 &&
 						substream->stream ==
 						SNDRV_PCM_STREAM_CAPTURE &&
@@ -1621,11 +1621,11 @@ static int sprd_pcm_hw_params(struct snd_soc_component *component,
 	pm_dma = get_pm_dma();
 
 	sp_asoc_pr_info("(pcm) %s, cpudai_id=%d\n", __func__,
-			asoc_rtd_to_cpu(srtd, 0)->id);
-	if (be_rtd && asoc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX)
-		dma_data = snd_soc_dai_get_dma_data(asoc_rtd_to_cpu(be_rtd, 0), substream);
+			snd_soc_rtd_to_cpu(srtd, 0)->id);
+	if (be_rtd && snd_soc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX)
+		dma_data = snd_soc_dai_get_dma_data(snd_soc_rtd_to_cpu(be_rtd, 0), substream);
 	else
-		dma_data = snd_soc_dai_get_dma_data(asoc_rtd_to_cpu(srtd, 0), substream);
+		dma_data = snd_soc_dai_get_dma_data(snd_soc_rtd_to_cpu(srtd, 0), substream);
 	if (!dma_data)
 		goto no_dma;
 
@@ -1634,14 +1634,14 @@ static int sprd_pcm_hw_params(struct snd_soc_component *component,
 		ch_cnt = 1;
 	sp_asoc_pr_info("chan=%d totsize=%zu period=%zu\n", ch_cnt,
 			totsize, period);
-	if (sprd_is_i2s_or_tdm(asoc_rtd_to_cpu(srtd, 0))) {
-		if (asoc_rtd_to_cpu(srtd, 0)->driver->id == I2S_MAGIC_ID) {
-			config = sprd_i2s_dai_to_config(asoc_rtd_to_cpu(srtd, 0));
+	if (sprd_is_i2s_or_tdm(snd_soc_rtd_to_cpu(srtd, 0))) {
+		if (snd_soc_rtd_to_cpu(srtd, 0)->driver->id == I2S_MAGIC_ID) {
+			config = sprd_i2s_dai_to_config(snd_soc_rtd_to_cpu(srtd, 0));
 		} else {
-			tdmconf = sprd_tdm_dai_to_config(asoc_rtd_to_cpu(srtd, 0));
+			tdmconf = sprd_tdm_dai_to_config(snd_soc_rtd_to_cpu(srtd, 0));
 		}
 		ch_cnt = rtd->hw_chan;
-	} else if (be_rtd && asoc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX) {
+	} else if (be_rtd && snd_soc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX) {
 		ch_cnt = rtd->hw_chan;
 	} else {
 		rtd->interleaved = (ch_cnt == 2)
@@ -1720,7 +1720,7 @@ static int sprd_pcm_hw_params(struct snd_soc_component *component,
 	 * if PM_POST_SUSPEND resumed the dma_chn has become null,
 	 * so add protected code here.
 	 */
-	if (sprd_is_normal_playback(asoc_rtd_to_cpu(srtd, 0)->id, substream->stream) &&
+	if (sprd_is_normal_playback(snd_soc_rtd_to_cpu(srtd, 0)->id, substream->stream) &&
 		rtd->dma_chn[0] == NULL) {
 		pr_err("%s dam_chan is null for normalplayback\n", __func__);
 		normal_dma_protect_mutex_unlock(substream);
@@ -1792,7 +1792,7 @@ static int sprd_pcm_hw_free(struct snd_soc_component *component,
 	struct audio_pm_dma *pm_dma;
 
 	sp_asoc_pr_info("%s, %s cpu_dai->id = %d %s\n", __func__,
-		sprd_dai_pcm_name(asoc_rtd_to_cpu(srtd, 0)), asoc_rtd_to_cpu(srtd, 0)->id,
+		sprd_dai_pcm_name(snd_soc_rtd_to_cpu(srtd, 0)), snd_soc_rtd_to_cpu(srtd, 0)->id,
 		PCM_DIR_NAME(substream->stream));
 	pm_dma = get_pm_dma();
 	snd_pcm_set_runtime_buffer(substream, NULL);
@@ -1839,7 +1839,7 @@ static int sprd_pcm_trigger(struct snd_soc_component *component,
 
 	pm_dma = get_pm_dma();
 	sp_asoc_pr_info("%s, %s cpu_dai->id = %d Trigger %s cmd:%d\n", __func__,
-			sprd_dai_pcm_name(asoc_rtd_to_cpu(srtd, 0)), asoc_rtd_to_cpu(srtd, 0)->id,
+			sprd_dai_pcm_name(snd_soc_rtd_to_cpu(srtd, 0)), snd_soc_rtd_to_cpu(srtd, 0)->id,
 			PCM_DIR_NAME(substream->stream), cmd);
 	if (!dma) {
 		sp_asoc_pr_info("no trigger");
@@ -2025,7 +2025,7 @@ static int sprd_pcm_mmap(struct snd_soc_component *component,
 				   runtime->dma_addr >> PAGE_SHIFT,
 				   vma->vm_end - vma->vm_start, vma->vm_page_prot);
 
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP23) {
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP23) {
 		mmap_fd = snd_pcm_dmabuf_export(substream);
 		if (mmap_fd < 0) {
 			pr_info("%s: dmabuf export error, ret=%d\n", __func__, ret);
@@ -2055,8 +2055,8 @@ static int sprd_pcm_preallocate_dma_ddr32_buffer(struct snd_pcm *pcm,
 
 	buf->dev.type = SNDRV_DMA_TYPE_DEV;
 	buf->dev.dev = pcm->card->dev;
-	if (sprd_is_i2s_or_tdm(asoc_rtd_to_cpu(rtd, 0)) ||
-		(be_rtd && asoc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX))
+	if (sprd_is_i2s_or_tdm(snd_soc_rtd_to_cpu(rtd, 0)) ||
+		(be_rtd && snd_soc_rtd_to_cpu(be_rtd, 0)->id == AGCP_IIS0_TX))
 		size = I2S_BUFFER_BYTES_MAX;
 	else
 		if (!is_normal_cap_use_iram() && test_ddr_buffer_size)
@@ -2064,7 +2064,7 @@ static int sprd_pcm_preallocate_dma_ddr32_buffer(struct snd_pcm *pcm,
 	pr_info("%s alloc size = %#zx for data\n",
 		__func__, size);
 	buf->private_data = NULL;
-	if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+	if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 		substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 			is_normal_cap_use_iram()) {
 		buf->addr = audio_mem_alloc(IRAM_NORMAL_C_DATA,
@@ -2086,7 +2086,7 @@ static int sprd_pcm_preallocate_dma_ddr32_buffer(struct snd_pcm *pcm,
 	buf->area = audio_mem_vmap(buf->addr, size, 1);
 	if (!buf->area) {
 		pr_err("%s audio_mem_vmap failed for buf->addr", __func__);
-		if (asoc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
+		if (snd_soc_rtd_to_cpu(srtd, 0)->id == FE_DAI_ID_NORMAL_AP01 &&
 			substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
 				is_normal_cap_use_iram())
 			audio_mem_free(IRAM_NORMAL_C_DATA, buf->addr, 0);
@@ -2108,7 +2108,7 @@ static int sprd_pcm_preallocate_dma_ddr32_buffer(struct snd_pcm *pcm,
 static int sprd_pcm_new(struct snd_soc_component *component, struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
-	struct snd_soc_dai *cpu_dai = asoc_rtd_to_cpu(rtd, 0);
+	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 	int ret = 0;
 
 	sp_asoc_pr_dbg("%s %s\n", __func__, sprd_dai_pcm_name(cpu_dai));
@@ -2335,11 +2335,10 @@ static int sprd_soc_platform_probe(struct platform_device *pdev)
 	return snd_soc_register_component(&pdev->dev, &sprd_soc_platform, NULL, 0);
 }
 
-static int sprd_soc_platform_remove(struct platform_device *pdev)
+static void sprd_soc_platform_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
 	unregister_pm_notifier(&pm_dma->pm_nb);
-	return 0;
 }
 
 #ifdef CONFIG_OF
@@ -2371,5 +2370,5 @@ module_platform_driver(sprd_pcm_driver);
 MODULE_DESCRIPTION("SPRD ASoC PCM DMA");
 MODULE_AUTHOR("Jian chen <jian.chen@spreadtrum.com>");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_ALIAS("platform:sprd-audio");

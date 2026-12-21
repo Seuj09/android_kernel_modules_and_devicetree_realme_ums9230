@@ -253,8 +253,10 @@ struct sprd_dsi {
 
 #ifdef CONFIG_DRM_SPRD_DSI
 void sprd_dsi_encoder_disable_force(struct drm_crtc *crtc);
+void sprd_dsi_handover_disable(struct sprd_dsi *dsi);
 #else
 static inline void sprd_dsi_encoder_disable_force(struct drm_crtc *crtc) {}
+static inline void sprd_dsi_handover_disable(struct sprd_dsi *dsi) {}
 #endif
 
 int dsi_panel_set_dpms_mode(struct sprd_dsi *dsi);

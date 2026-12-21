@@ -766,7 +766,7 @@ errout:
 	return ret;
 }
 
-static int jpg_remove(struct platform_device *pdev)
+static void jpg_remove(struct platform_device *pdev)
 {
 	misc_deregister(&jpg_dev);
 
@@ -787,8 +787,6 @@ static int jpg_remove(struct platform_device *pdev)
 		clk_put(hw_dev.jpg_domain_eb);
 	if (hw_dev.clk_vsp_mq_ahb_eb)
 		clk_put(hw_dev.clk_vsp_mq_ahb_eb);
-
-	return 0;
 }
 
 static struct platform_driver jpg_driver = {
@@ -803,5 +801,5 @@ module_platform_driver(jpg_driver);
 
 MODULE_DESCRIPTION("SPRD JPG Driver");
 MODULE_LICENSE("GPL v2");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 

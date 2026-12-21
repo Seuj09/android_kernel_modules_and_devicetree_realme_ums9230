@@ -14,8 +14,8 @@
 #ifndef _SPRD_SENSOR_CORE_H_
 #define _SPRD_SENSOR_CORE_H_
 
+#include <linux/device.h>
 #include <linux/of_device.h>
-#include <linux/pm_wakeup.h>
 #include "sprd_sensor.h"
 
 #ifdef CONFIG_REGULATOR_SC2721

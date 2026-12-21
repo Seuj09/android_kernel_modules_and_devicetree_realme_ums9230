@@ -6,6 +6,7 @@
  * Abstract : This file is a implementation for wcn sdio hal function
  */
 #include <linux/sched/clock.h>
+#include <linux/version.h>
 #include "sdiohal.h"
 
 int sdiohal_tx_data_list_send(struct sdiohal_list_t *data_list)
@@ -64,8 +65,12 @@ int sdiohal_tx_thread(void *data)
 
 	data_list.type = data_list.subtype = 0; // give an initial value for these fields
 	set_user_nice(current, -20);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	sched_set_fifo(current);
+#else
 	param.sched_priority = SDIO_TX_TASK_PRIO;
 	sched_setscheduler(current, SCHED_FIFO, &param);
+#endif
 
 	while (1) {
 		/* Wait the semaphore */

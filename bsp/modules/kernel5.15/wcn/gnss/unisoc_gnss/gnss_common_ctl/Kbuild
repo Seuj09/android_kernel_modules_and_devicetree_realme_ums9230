@@ -16,7 +16,11 @@
 #
 KO_MODULE_NAME := unisoc_gnss_common_ctl_all
 
+ifneq ($(KBUILD_EXTMOD),)
+KO_MODULE_PATH := $(abspath $(src))
+else
 KO_MODULE_PATH := $(src)
+endif
 
 #
 # Build Options

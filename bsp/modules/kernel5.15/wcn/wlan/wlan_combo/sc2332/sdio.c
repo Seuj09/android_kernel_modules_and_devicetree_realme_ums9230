@@ -84,8 +84,7 @@ static int sdio_flush_num(struct sprd_priv *priv, int num)
 	if (!buf)
 		return -ENOMEM;
 
-	wake = wakeup_source_create("flush_wakelock");
-	wakeup_source_add(wake);
+	wake = wakeup_source_register(NULL, "flush_wakelock");
 	__pm_stay_awake(wake);
 	while (!sdiom_resume_wait_status()) {
 		usleep_range(2000, 3000);
@@ -94,7 +93,7 @@ static int sdio_flush_num(struct sprd_priv *priv, int num)
 				"%s wait resume erro\n", __func__);
 			kfree(buf);
 			__pm_relax(wake);
-			wakeup_source_remove(wake);
+			wakeup_source_unregister(wake);
 			return -1;
 		}
 	}
@@ -143,7 +142,7 @@ out:
 	kfree(buf);
 	marlin_set_sleep(MARLIN_WIFI_FLUSH, TRUE);
 	__pm_relax(wake);
-	wakeup_source_remove(wake);
+	wakeup_source_unregister(wake);
 
 	return ret;
 }
@@ -525,8 +524,7 @@ int sdio_init(struct sprd_hif *hif)
 	hif->wake_timeout = msecs_to_jiffies(SPRD_WAKE_TIMEOUT);
 	hif->wake_pre_timeout = msecs_to_jiffies(SPRD_WAKE_PRE_TIMEOUT);
 	hif->wake_last_time = jiffies;
-	hif->keep_wake = wakeup_source_create("keep_wakelock");
-	wakeup_source_add(hif->keep_wake);
+	hif->keep_wake = wakeup_source_register(NULL, "keep_wakelock");
 	hif->hif_offset = 0;
 
 	ret = sprd_init_msg(SPRD_RX_MSG_NUM, &hif->tx_list0);
@@ -580,7 +578,7 @@ err_tx_list2:
 err_tx_list1:
 	sprd_deinit_msg(&hif->tx_list0);
 err_tx_list0:
-	wakeup_source_remove(hif->keep_wake);
+	wakeup_source_unregister(hif->keep_wake);
 	return ret;
 }
 
@@ -597,7 +595,7 @@ void sdio_deinit(struct sprd_hif *hif)
 
 	sc2332_flush_all_txlist(hif);
 
-	wakeup_source_remove(hif->tx_wakelock);
+	wakeup_source_unregister(hif->tx_wakelock);
 	sprd_deinit_msg(&hif->tx_list0);
 	sprd_deinit_msg(&hif->tx_list1);
 	sprd_deinit_msg(&hif->tx_list2);

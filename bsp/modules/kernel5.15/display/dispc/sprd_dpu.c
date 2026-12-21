@@ -312,6 +312,21 @@ static void sprd_dpu_atomic_enable(struct sprd_crtc *crtc)
 		 */
 		if (!strcmp(dpu->ctx.version, "dpu-r6p0")) {
 			sprd_dpu_resume(dpu);
+		} else if (!dpu->ctx.stopped && dpu->dsi && dpu->dsi->ctx.enabled) {
+			/*
+			 * Cleanly hand over from U-Boot splash to Linux 6.18 DRM:
+			 * stop the running U-Boot DPU and tear down U-Boot DSI/DPHY
+			 * so sprd_dpu_resume() resets/reconfigures DPU & IOMMU while
+			 * stopped and sprd_dsi_encoder_enable() runs a full DSI +
+			 * DPHY + drm_panel_prepare/enable sync (also keeping 6.18
+			 * drm_panel->prepared/enabled consistent on first blank).
+			 */
+			DRM_INFO("clean handover from uboot display pipeline\n");
+			if (dpu->core->stop)
+				dpu->core->stop(&dpu->ctx);
+			else
+				dpu->ctx.stopped = true;
+			sprd_dsi_handover_disable(dpu->dsi);
 		}
 		is_enable = false;
 	}

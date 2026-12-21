@@ -28,7 +28,7 @@ static int mmsys_dvfs_get_dev_status(struct device *dev,
                                      struct devfreq_dev_status *stat);
 static int mmsys_dvfs_get_cur_freq(struct device *dev, unsigned long *freq);
 static int mmsys_dvfs_probe(struct platform_device *pdev);
-static int mmsys_dvfs_remove(struct platform_device *pdev);
+static void mmsys_dvfs_remove(struct platform_device *pdev);
 
 static const struct of_device_id mmsys_dvfs_of_match[] = {
     {.compatible = "sprd,hwdvfs-mmsys"}, {},
@@ -241,9 +241,8 @@ static struct notifier_block dvfs_power_notifier = {
 
 }*/
 
-static int mmsys_dvfs_remove(struct platform_device *pdev) {
+static void mmsys_dvfs_remove(struct platform_device *pdev) {
     pr_err("%s:", __func__);
-    return MM_DVFS_SUCCESS;
 }
 
 #ifndef KO_DEFINE

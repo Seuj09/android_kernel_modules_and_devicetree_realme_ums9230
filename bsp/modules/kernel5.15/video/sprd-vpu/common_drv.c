@@ -500,7 +500,7 @@ void non_free_bufs_check(void *inst_ptr, struct vpu_platform_data *data)
 			}
 
 			if (entry->need_cache_sync) {
-				dma_buf_unmap_attachment(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
+				dma_buf_unmap_attachment_unlocked(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
 				dma_buf_detach(entry->dmabuf, entry->attachment);
 			} else {
 				dev_info(data->dev, "free_iova, bypass dma_buf_unmap_attachment and dma_buf_detach\n");
@@ -595,7 +595,7 @@ int get_iova(void *inst_ptr, struct vpu_platform_data *data,
 			goto err_attach;
 		}
 
-		table = dma_buf_map_attachment(attachment, DMA_BIDIRECTIONAL);
+		table = dma_buf_map_attachment_unlocked(attachment, DMA_BIDIRECTIONAL);
 		if (IS_ERR_OR_NULL(table)) {
 			pr_err("Failed to map attachment=%p\n", attachment);
 			ret = PTR_ERR(table);
@@ -652,7 +652,7 @@ err_kzalloc:
 		}
 err_iommu_map:
 		if (mapdata->need_cache_sync)
-			dma_buf_unmap_attachment(attachment, table, DMA_BIDIRECTIONAL);
+			dma_buf_unmap_attachment_unlocked(attachment, table, DMA_BIDIRECTIONAL);
 err_map_attachment:
 		if (mapdata->need_cache_sync)
 			dma_buf_detach(dmabuf, attachment);
@@ -712,7 +712,7 @@ int free_iova(void *inst_ptr, struct vpu_platform_data *data,
 		ummapdata->iova_addr, ummapdata->size);
 
 	if (entry->need_cache_sync && entry->attachment && entry->table) {
-		dma_buf_unmap_attachment(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
+		dma_buf_unmap_attachment_unlocked(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
 		dma_buf_detach(entry->dmabuf, entry->attachment);
 	} else
 		dev_dbg(data->dev, "free_iova, bypass dma_buf_unmap_attachment and dma_buf_detach\n");

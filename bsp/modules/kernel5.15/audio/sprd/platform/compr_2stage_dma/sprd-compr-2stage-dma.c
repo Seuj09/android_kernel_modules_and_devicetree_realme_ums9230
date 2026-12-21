@@ -1320,8 +1320,7 @@ static int sprd_platform_compr_open(struct snd_soc_component *component,
 	atomic_set(&srtd->drain, 0);
 	atomic_set(&srtd->xrun, 0);
 	atomic_set(&srtd->pause, 0);
-	srtd->wake_lock = wakeup_source_create("compr write");
-	wakeup_source_add(srtd->wake_lock);
+	srtd->wake_lock = wakeup_source_register(g_dev, "compr write");
 
 	init_waitqueue_head(&srtd->eos_wait);
 	init_waitqueue_head(&srtd->drain_wait);
@@ -1397,8 +1396,7 @@ static int sprd_platform_compr_free(struct snd_soc_component *component,
 		__pm_relax(srtd->wake_lock);
 		srtd->wake_locked = 0;
 	}
-	wakeup_source_remove(srtd->wake_lock);
-	wakeup_source_destroy(srtd->wake_lock);
+	wakeup_source_unregister(srtd->wake_lock);
 
 	compr_stream_hw_free(cstream);
 	mutex_lock(&dev_ctrl->mutex);
@@ -1787,7 +1785,7 @@ out_ops:
 
 static int sprd_platform_compr_pointer(struct snd_soc_component *component,
 					struct snd_compr_stream *cstream,
-					struct snd_compr_tstamp *arg)
+					struct snd_compr_tstamp64 *arg)
 {
 	struct snd_compr_runtime *runtime = cstream->runtime;
 	struct snd_soc_pcm_runtime *rtd = cstream->private_data;
@@ -1798,7 +1796,7 @@ static int sprd_platform_compr_pointer(struct snd_soc_component *component,
 	struct sprd_compr_rtd *srtd = runtime->private_data;
 	struct sprd_compr_playinfo *info
 		= (struct sprd_compr_playinfo *)srtd->info_vaddr;
-	struct snd_compr_tstamp tstamp;
+	struct snd_compr_tstamp64 tstamp;
 
 	ADEBUG();
 
@@ -1807,7 +1805,7 @@ static int sprd_platform_compr_pointer(struct snd_soc_component *component,
 		sp_asoc_pr_dbg("%s, wait_event\n", __func__);
 		wait_event(pdata->point_wait, !pdata->suspend);
 	}
-	memset(&tstamp, 0x0, sizeof(struct snd_compr_tstamp));
+	memset(&tstamp, 0x0, sizeof(struct snd_compr_tstamp64));
 
 	tstamp.sampling_rate = srtd->sample_rate;
 	tstamp.copied_total = srtd->copied_total;
@@ -1818,9 +1816,9 @@ static int sprd_platform_compr_pointer(struct snd_soc_component *component,
 	 * timestamp = div64_u64(timestamp, srtd->sample_rate);
 	 * tstamp.timestamp = timestamp;
 	 */
-	memcpy(arg, &tstamp, sizeof(struct snd_compr_tstamp));
+	memcpy(arg, &tstamp, sizeof(struct snd_compr_tstamp64));
 	sp_asoc_pr_info(
-		"%s: copied_total: %d bit_rate: %d sample_rate: %d  pcm_io_frames: %d\n",
+		"%s: copied_total: %llu bit_rate: %d sample_rate: %d  pcm_io_frames: %llu\n",
 		__func__,
 		tstamp.copied_total,
 		srtd->codec_param.codec.bit_rate,
@@ -2146,7 +2144,7 @@ static int timer_init(void)
 }
 static void timer_exit(void)
 {
-	del_timer(&stimer);
+	timer_delete(&stimer);
 }
 #endif
 
@@ -2259,7 +2257,7 @@ static int sprd_platform_compr_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int sprd_platform_compr_remove(struct platform_device *pdev)
+static void sprd_platform_compr_remove(struct platform_device *pdev)
 {
 	struct sprd_compr_pdata *pdata = NULL;
 	int ret = 0;
@@ -2276,8 +2274,6 @@ static int sprd_platform_compr_remove(struct platform_device *pdev)
 		sp_asoc_pr_info(KERN_ERR
 				"%s: failed to open sipc channel, ret=%d\n",
 				__func__, ret);
-
-	return 0;
 }
 
 static int sprd_platform_compr_suspend(struct platform_device *pdev,

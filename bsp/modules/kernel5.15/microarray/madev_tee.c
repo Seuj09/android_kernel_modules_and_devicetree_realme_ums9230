@@ -368,7 +368,7 @@ static int init_file_node(void)
 		MALOGE("cdev_add");
 		return -1;
 	}
-	sdev->cls = class_create(THIS_MODULE, MA_CHR_DEV_NAME);
+	sdev->cls = class_create(MA_CHR_DEV_NAME);
 	if (IS_ERR(sdev->cls)) {
 		MALOGE("class_create");
 		return -1;
@@ -541,21 +541,20 @@ err1:
 	return ret;
 }
 
-int mas_plat_remove(struct platform_device *pdev)
+void mas_plat_remove(struct platform_device *pdev)
 {
 	mas_finger_set_gpio_info(0);
 	deinit_file_node();
 	deinit_interrupt();
 	deinit_vars();
-	return 0;
 }
 
-static int __init mas_init(void)
+static int __init microarray_mas_init(void)
 {
 	int ret = 0;
 	irq_enabled = false;
 #ifdef IRQ_TRIGGER_HIGH
-	MALOGD("__init mas_init IRQ_TRIGGER_HIGH!");
+	MALOGD("__init microarray_mas_init IRQ_TRIGGER_HIGH!");
 #endif
 	ret = mas_get_platform();
 	if (ret) {
@@ -568,7 +567,7 @@ static void __exit mas_exit(void)
 {
 }
 
-module_init(mas_init);
+module_init(microarray_mas_init);
 module_exit(mas_exit);
 
 MODULE_AUTHOR("Microarray");

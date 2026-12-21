@@ -18,7 +18,9 @@ static void sc2355_dfs_chan_sw_work_queue(struct work_struct *work)
 {
 	struct sprd_vif *vif = container_of(work, struct sprd_vif,
 					    dfs_chan_sw_work.work);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 9, 0))
+		cfg80211_ch_switch_notify(vif->ndev, &vif->dfs_chandef, 0);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 		cfg80211_ch_switch_notify(vif->ndev, &vif->dfs_chandef, 0, 0);
 #else
 		cfg80211_ch_switch_notify(vif->ndev, &vif->dfs_chandef);

@@ -56,7 +56,7 @@
 
 /*call madev function*/
 extern int mas_plat_probe(struct platform_device *pdev);
-extern int mas_plat_remove(struct platform_device *pdev);
+extern void mas_plat_remove(struct platform_device *pdev);
 
 
 /* the interface called by madev*/

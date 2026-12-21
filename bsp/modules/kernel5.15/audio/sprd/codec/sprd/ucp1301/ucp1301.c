@@ -1763,7 +1763,7 @@ static int ucp1301_soc_probe(struct snd_soc_component *codec)
 		return -EINVAL;
 	}
 
-	dapm->idle_bias_off = true;
+	snd_soc_dapm_set_idle_bias(dapm, false);
 	snd_soc_dapm_ignore_suspend(dapm, "Playback_SPK");
 	snd_soc_dapm_ignore_suspend(dapm, "UCP1301 SPK");
 
@@ -1781,7 +1781,7 @@ static int ucp1301_spk2_soc_probe(struct snd_soc_component *codec)
 		return -EINVAL;
 	}
 
-	dapm->idle_bias_off = true;
+	snd_soc_dapm_set_idle_bias(dapm, false);
 	snd_soc_dapm_ignore_suspend(dapm, "Playback_SPK2");
 	snd_soc_dapm_ignore_suspend(dapm, "UCP1301 SPK2");
 
@@ -1799,7 +1799,7 @@ static int ucp1301_rcv_soc_probe(struct snd_soc_component *codec)
 		return -EINVAL;
 	}
 
-	dapm->idle_bias_off = true;
+	snd_soc_dapm_set_idle_bias(dapm, false);
 	snd_soc_dapm_ignore_suspend(dapm, "Playback_RCV");
 	snd_soc_dapm_ignore_suspend(dapm, "UCP1301 RCV");
 
@@ -1980,8 +1980,7 @@ static int ucp1301_read_chipid(struct ucp1301_t *ucp1301)
 	return -EINVAL;
 }
 
-static int ucp1301_i2c_probe(struct i2c_client *client,
-			     const struct i2c_device_id *id)
+static int ucp1301_i2c_probe(struct i2c_client *client)
 {
 	struct device_node *np = client->dev.of_node;
 	struct device *dev = &client->dev;

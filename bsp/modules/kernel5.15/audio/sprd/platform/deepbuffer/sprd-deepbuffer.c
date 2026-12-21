@@ -268,7 +268,7 @@ static int deepbuffer_pcm_open(struct snd_soc_component *component,
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct snd_pcm *pcm = substream->pcm;
 	struct deepbuffer_stream *stream;
-	u32 cpu_dai_id = asoc_rtd_to_cpu(srtd, 0)->id;
+	u32 cpu_dai_id = snd_soc_rtd_to_cpu(srtd, 0)->id;
 	struct deepbuffer_t *deepbuffer = NULL;
 	struct deepbuffer_stream *stream_head = NULL;
 	struct snd_soc_component *platform =
@@ -321,7 +321,7 @@ static int deepbuffer_pcm_open(struct snd_soc_component *component,
 	stream->channel = stream_channel;
 	stream->substream = substream;
 	stream->deepbuffer = deepbuffer;
-	stream->cpu_dai_id = asoc_rtd_to_cpu(srtd, 0)->id;
+	stream->cpu_dai_id = snd_soc_rtd_to_cpu(srtd, 0)->id;
 	stream->period = 0;
 	stream->periods_tosend = 0;
 	stream->periods_avail = 0;
@@ -1019,11 +1019,10 @@ static int sprd_soc_platform_probe(struct platform_device *pdev)
 	return snd_soc_register_component(&pdev->dev, &sprd_soc_platform, NULL, 0);
 }
 
-static int sprd_soc_platform_remove(struct platform_device *pdev)
+static void sprd_soc_platform_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
 	platform_set_drvdata(pdev, NULL);
-	return 0;
 }
 
 #ifdef CONFIG_OF

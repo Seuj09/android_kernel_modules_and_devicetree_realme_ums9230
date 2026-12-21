@@ -474,7 +474,7 @@ static int audio_pipe_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int audio_pipe_remove(struct platform_device *pdev)
+static void audio_pipe_remove(struct platform_device *pdev)
 {
 	struct aud_pipe_device *aud_pipe_dev = platform_get_drvdata(pdev);
 
@@ -483,8 +483,6 @@ static int audio_pipe_remove(struct platform_device *pdev)
 		devm_kfree(&pdev->dev, aud_pipe_dev);
 	}
 	platform_set_drvdata(pdev, NULL);
-
-	return 0;
 }
 
 static struct platform_driver audio_pipe_driver = {

@@ -20,6 +20,7 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/slab.h>
@@ -882,7 +883,11 @@ err_attr_failed:
 	return ret;
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0)
+static void gnss_common_ctl_remove(struct platform_device *pdev)
+#else
 static int gnss_common_ctl_remove(struct platform_device *pdev)
+#endif
 {
 	atomic_notifier_chain_unregister(&wcn_reset_notifier_list, &gnss_reset_block);
 	sysfs_remove_group(&gnss_common_ctl_miscdev.this_device->kobj,
@@ -893,7 +898,9 @@ static int gnss_common_ctl_remove(struct platform_device *pdev)
 	gnss_pnt_ctl_cleanup();
 	gnss_gdb_exit();
 #endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0)
 	return 0;
+#endif
 }
 static struct platform_driver gnss_common_ctl_drv = {
 	.driver = {

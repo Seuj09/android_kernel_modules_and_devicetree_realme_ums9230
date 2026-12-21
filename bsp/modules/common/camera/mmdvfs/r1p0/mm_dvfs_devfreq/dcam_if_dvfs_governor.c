@@ -14,7 +14,7 @@
 #include "mm_devfreq_common.h"
 
 static int dvfs_probe(struct platform_device *pdev);
-static int dvfs_remove(struct platform_device *pdev);
+static void dvfs_remove(struct platform_device *pdev);
 static int dvfs_gov_get_target(struct devfreq *devfreq,
                                    unsigned long *freq);
 static int dvfs_gov_event_handler(struct devfreq *devfreq,
@@ -126,10 +126,8 @@ err:
     return -EINVAL;
 }
 
-static int dvfs_remove(struct platform_device *pdev) {
+static void dvfs_remove(struct platform_device *pdev) {
     pr_err("%s:\n", __func__);
-
-    return MM_DVFS_SUCCESS;
 }
 /*sys for gov_entries*/
 static DEVICE_ATTR(set_hw_dvfs_en, 0644, get_dvfs_enable_show,

@@ -10,7 +10,11 @@
 
 KO_MODULE_NAME := unisoc_wcn_bsp
 
+ifneq ($(KBUILD_EXTMOD),)
+KO_MODULE_PATH := $(abspath $(src))
+else
 KO_MODULE_PATH := $(src)
+endif
 
 ccflags-y += -I$(KO_MODULE_PATH)
 ccflags-y += -I$(KO_MODULE_PATH)/include

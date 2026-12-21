@@ -1280,8 +1280,8 @@ int sc2355_pcie_tx_cmd_pop_list(int channel, struct mbuf_t *head,
 	}
 
 	tx_mgmt->cmd_poped += num;
-	wl_info("tx_cmd_pop num: %d,cmd_poped=%d, cmd_send=%d\n",
-		num, tx_mgmt->cmd_poped, tx_mgmt->cmd_send);
+	pr_debug("tx_cmd_pop num: %d,cmd_poped=%d, cmd_send=%d\n",
+		 num, tx_mgmt->cmd_poped, tx_mgmt->cmd_send);
 	sprdwcn_bus_list_free(channel, head, tail, num);
 
 	return 0;

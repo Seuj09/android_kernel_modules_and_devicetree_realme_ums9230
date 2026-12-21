@@ -68,11 +68,9 @@ static int sprd_dummy_playback_codec_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int sprd_dummy_playback_codec_remove(struct platform_device *pdev)
+static void sprd_dummy_playback_codec_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-
-	return 0;
 }
 
 static struct platform_driver sprd_dummy_driver = {

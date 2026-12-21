@@ -934,10 +934,9 @@ static int audio_sipc_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int audio_sipc_remove(struct platform_device *pdev)
+static void audio_sipc_remove(struct platform_device *pdev)
 {
 	/*do nothing*/
-	return 0;
 }
 
 static const struct of_device_id audio_sipc_match_table[] = {

@@ -49,10 +49,7 @@ struct sprd_buf_mm {
 	int type;
 	spinlock_t freelock;
 	int addr_count;
-	union {
-		unsigned long buf_addr[0][2];
-		void *addr[0];
-	};
+	void *addr[];
 };
 
 #define SPRD_ALIGN(len, align) ((((len)+(align)-1)/(align)) * (align))

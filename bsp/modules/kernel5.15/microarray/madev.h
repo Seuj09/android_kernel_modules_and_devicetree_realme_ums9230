@@ -39,6 +39,9 @@
 #include <linux/poll.h>
 #include <linux/notifier.h>
 #include <linux/fb.h>
+#ifndef FB_EVENT_BLANK
+#define FB_EVENT_BLANK 0x09
+#endif
 /*this two head file for the screen on/off test*/
 #include <asm/ioctl.h>
 #include <linux/init.h>

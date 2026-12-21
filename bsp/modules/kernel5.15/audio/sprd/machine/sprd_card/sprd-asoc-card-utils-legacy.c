@@ -451,8 +451,8 @@ int sprd_asoc_card_parse_smartamp_boost(struct device *dev,
 				pr_err("No match found for '%s' gpio!\n", name);
 				return index;
 			}
-			ret = of_get_named_gpio_flags(np, smartamp_boost_gpios,
-					index, NULL);
+			ret = of_get_named_gpio(np, smartamp_boost_gpios,
+					index);
 			if (ret < 0) {
 				pr_err("Get gpio for '%s' failed(%d)!\n",
 					name, ret);

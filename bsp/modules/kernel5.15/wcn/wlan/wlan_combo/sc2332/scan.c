@@ -15,7 +15,7 @@ static void scan_cancel(struct sprd_vif *vif)
 
 	if (priv->scan_vif && priv->scan_vif == vif) {
 		if (timer_pending(&priv->scan_timer))
-			del_timer_sync(&priv->scan_timer);
+			timer_delete_sync(&priv->scan_timer);
 
 		spin_lock_bh(&priv->scan_lock);
 
@@ -139,7 +139,11 @@ void sc2332_report_scan_result(struct sprd_vif *vif, u16 chan, s16 rssi,
 
 void sc2332_scan_timeout(struct timer_list *t)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct sprd_priv *priv = timer_container_of(priv, t, scan_timer);
+#else
 	struct sprd_priv *priv = from_timer(priv, t, scan_timer);
+#endif
 	struct cfg80211_scan_info info = { 0 };
 
 	wl_info("%s\n", __func__);

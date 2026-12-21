@@ -309,8 +309,7 @@ static const struct sprd_flash_driver_ops flash_ic_ops = {
 
 };
 
-static int sprd_flash_ic_driver_probe(struct i2c_client *client,
-				const struct i2c_device_id *id)
+static int sprd_flash_ic_driver_probe(struct i2c_client *client)
 {
 	int ret = 0;
 	struct device *dev = &client->dev;

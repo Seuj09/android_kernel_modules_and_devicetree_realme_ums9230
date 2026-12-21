@@ -26,9 +26,11 @@
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 #include <trace/hooks/audio_usboffload.h>
 #include "usbaudio.h"
 #include "card.h"
+#endif
 
 struct snd_usb_vendor_audio {
 	int usb_aud_ofld_en[SNDRV_PCM_STREAM_LAST + 1];
@@ -148,6 +150,7 @@ static void usb_offload_ep_action(void *data, void *arg, bool action)
 }
 #endif /* LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0) */
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 static int sprd_usb_offload_enable_get(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
@@ -303,6 +306,7 @@ static void usb_offload_add_ctrl(void *data, struct usb_interface *intf, struct 
 	sprd_usb_control_add(chip);
 	pr_info("%s\n", __func__);
 }
+#endif /* LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0) */
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)
 static int sprd_usb_aud_ofld_en(struct snd_usb_audio *chip, int stream)
@@ -384,7 +388,9 @@ static void usb_offload_suspend(void *data, struct snd_pcm_substream *substream,
 static int usb_offload_init(void)
 {
 	pr_info("%s\n", __func__);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 	register_trace_android_vh_audio_usb_offload_connect(usb_offload_add_ctrl, NULL);
+#endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)
 	register_trace_android_vh_audio_usb_offload_ep_action(usb_offload_ep_action, NULL);
 	register_trace_android_vh_audio_usb_offload_synctype(usb_offload_synctype_ignore, NULL);

@@ -13,6 +13,8 @@
 
 #include <linux/err.h>
 #include <linux/interrupt.h>
+#include <linux/platform_device.h>
+#include <linux/vmalloc.h>
 
 #include "cpp_reg.h"
 #include "cpp_drv.h"

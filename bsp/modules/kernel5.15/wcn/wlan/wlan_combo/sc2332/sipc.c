@@ -779,8 +779,7 @@ int sipc_init(struct sprd_hif *hif)
 	hif->wake_timeout = msecs_to_jiffies(SPRD_WAKE_TIMEOUT);
 	hif->wake_pre_timeout = msecs_to_jiffies(SPRD_WAKE_PRE_TIMEOUT);
 	hif->wake_last_time = jiffies;
-	hif->keep_wake = wakeup_source_create("keep_wakelock");
-	wakeup_source_add(hif->keep_wake);
+	hif->keep_wake = wakeup_source_register(NULL, "keep_wakelock");
 	hif->hif_offset = SPRD_SIPC_RESERV_LEN;
 
 	ret = sprd_init_msg(SPRD_TX_MSG_CMD_NUM, &hif->tx_list0);
@@ -805,8 +804,7 @@ int sipc_init(struct sprd_hif *hif)
 	sc2332_qos_init(&hif->qos1, &hif->tx_list1);
 	sc2332_qos_init(&hif->qos2, &hif->tx_list2);
 
-	hif->tx_wakelock = wakeup_source_create("tx_wakelock");
-	wakeup_source_add(hif->tx_wakelock);
+	hif->tx_wakelock = wakeup_source_register(NULL, "tx_wakelock");
 	hif->tx_queue = alloc_ordered_workqueue("SPRD_TX_QUEUE",
 						WQ_MEM_RECLAIM |
 						WQ_HIGHPRI | WQ_CPU_INTENSIVE);
@@ -831,14 +829,14 @@ int sipc_init(struct sprd_hif *hif)
 err_sblock_init:
 	destroy_workqueue(hif->tx_queue);
 err_tx_work:
-	wakeup_source_remove(hif->tx_wakelock);
+	wakeup_source_unregister(hif->tx_wakelock);
 	sprd_deinit_msg(&hif->tx_list2);
 err_tx_list2:
 	sprd_deinit_msg(&hif->tx_list1);
 err_tx_list1:
 	sprd_deinit_msg(&hif->tx_list0);
 err_tx_list0:
-	wakeup_source_remove(hif->keep_wake);
+	wakeup_source_unregister(hif->keep_wake);
 	return ret;
 }
 
@@ -858,8 +856,8 @@ void sipc_deinit(struct sprd_hif *hif)
 
 	sc2332_flush_all_txlist(hif);
 
-	wakeup_source_remove(hif->tx_wakelock);
-	wakeup_source_remove(hif->keep_wake);
+	wakeup_source_unregister(hif->tx_wakelock);
+	wakeup_source_unregister(hif->keep_wake);
 	sprd_deinit_msg(&hif->tx_list0);
 	sprd_deinit_msg(&hif->tx_list1);
 	sprd_deinit_msg(&hif->tx_list2);

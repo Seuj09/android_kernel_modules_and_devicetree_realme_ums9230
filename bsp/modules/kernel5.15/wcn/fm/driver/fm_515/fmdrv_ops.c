@@ -532,8 +532,7 @@ static int fm_sdio_probe(struct platform_device *pdev) {
         pr_info("fm not support inner ana\n");
     } else {
         pr_info("fm support inner ana\n");
-        if (devm_gpio_request(&pdev->dev,
-            fmdev->switch_ana_innner_gpio, "fm_ana_gpio"))
+        if (gpio_request(fmdev->switch_ana_innner_gpio, "fm_ana_gpio"))
             pr_info("request fm gpio error\n");
     }
 
@@ -577,8 +576,7 @@ static int fm_sipc1_probe(struct platform_device *pdev)
         pr_info("fm not support inner ana\n");
     } else {
         pr_info("fm support inner ana\n");
-        if (devm_gpio_request(&pdev->dev,
-            fmdev->switch_ana_innner_gpio, "fm_ana_gpio"))
+        if (gpio_request(fmdev->switch_ana_innner_gpio, "fm_ana_gpio"))
             pr_info("request fm gpio error\n");
     }
 
@@ -843,6 +841,39 @@ static int sprd_fm_probe(struct platform_device *pdev)
 }
 
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0)
+static void sprd_fm_remove(struct platform_device *pdev)
+{
+    struct fm_match_data *p_match_data;
+    struct device_node *np = pdev->dev.of_node;
+    const struct of_device_id *of_id =
+        of_match_node(fm_global_match_table, np);
+
+    if (!of_id) {
+        pr_info("%s not find matched id!", __func__);
+        return;
+    }
+
+    p_match_data = (struct fm_match_data *)of_id->data;
+    if (!p_match_data) {
+        pr_info("%s not find matched data!", __func__);
+        return;
+    }
+
+    pr_info("%s %s %d.\n", __func__, of_id->compatible, p_match_data->hw_type);
+
+    if (p_match_data->hw_type == SPRD_HW_SC2355_SIPC2 ||
+        p_match_data->hw_type == SPRD_HW_SC2355_SIPC1) {
+        fm_sipc_remove(pdev);
+    } else if (p_match_data->hw_type == SPRD_HW_SC2355_SDIO) {
+        fm_sdio_remove(pdev);
+    } else if (p_match_data->hw_type == SPRD_HW_SC2355_PCIE) {
+        fm_pcie_remove(pdev);
+    } else {
+        pr_info("%s not find matched data!", __func__);
+    }
+}
+#else
 static int sprd_fm_remove(struct platform_device *pdev)
 {
 
@@ -878,6 +909,7 @@ static int sprd_fm_remove(struct platform_device *pdev)
     }
     return -EINVAL;
 }
+#endif
 
 static struct platform_driver sprd_fm_driver = {
     .probe = sprd_fm_probe,
@@ -935,8 +967,7 @@ int  fm_device_init_driver(void) {
     dev_unisoc_fm_info(fm_miscdev,"fm: probe success: %d\n", ret);
     atomic_notifier_chain_register(&wcn_reset_notifier_list,&fm_reset_block);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-    fm_wakelock = wakeup_source_create("FM_wakelock");
-    wakeup_source_add(fm_wakelock);
+    fm_wakelock = wakeup_source_register(NULL, "FM_wakelock");
 #else
     wakeup_source_init(fm_wakelock, "FM_wakelock");
 #endif
@@ -948,8 +979,7 @@ void fm_device_exit_driver(void) {
         gpio_free(fmdev->switch_ana_innner_gpio);
     platform_driver_unregister(&sprd_fm_driver);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
-    wakeup_source_remove(fm_wakelock);
-    wakeup_source_destroy(fm_wakelock);
+    wakeup_source_unregister(fm_wakelock);
 #else
     wakeup_source_trash(fm_wakelock);
 #endif

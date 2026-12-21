@@ -19,6 +19,7 @@
 #include <linux/of.h>
 #include <linux/sprd_iommu.h>
 #include <linux/dma-mapping.h>
+#include <linux/vmalloc.h>
 
 #include "cam_types.h"
 #include "cam_buf.h"
@@ -585,7 +586,7 @@ int cam_buf_ionbuf_get(struct camera_buf *buf_info)
 					ret = -EINVAL;
 					goto failed;
 				}
-				buf_info->table[i][type] = dma_buf_map_attachment(buf_info->attachment[i][type], DMA_BIDIRECTIONAL);
+				buf_info->table[i][type] = dma_buf_map_attachment_unlocked(buf_info->attachment[i][type], DMA_BIDIRECTIONAL);
 				if (IS_ERR_OR_NULL(buf_info->table[i][type])) {
 					pr_err("fail to map attachment %px\n", (void *)buf_info->attachment[i][type]);
 					ret = -EINVAL;
@@ -644,7 +645,7 @@ int cam_buf_ionbuf_put(struct camera_buf *buf_info)
 			continue;
 		for (type = CAM_IOMMUDEV_ISP; type < CAM_IOMMUDEV_MAX; type++) {
 			if (!IS_ERR_OR_NULL(buf_info->table[i][type]))
-				dma_buf_unmap_attachment(buf_info->attachment[i][type], buf_info->table[i][type], DMA_BIDIRECTIONAL);
+				dma_buf_unmap_attachment_unlocked(buf_info->attachment[i][type], buf_info->table[i][type], DMA_BIDIRECTIONAL);
 			if (!IS_ERR_OR_NULL(buf_info->attachment[i][type]))
 				dma_buf_detach(buf_info->dmabuf_p[i], buf_info->attachment[i][type]);
 		}

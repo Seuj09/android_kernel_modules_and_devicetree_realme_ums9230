@@ -13,7 +13,11 @@
 #
 KO_MODULE_NAME := sprd_fm
 
+ifneq ($(KBUILD_EXTMOD),)
+KO_MODULE_PATH := $(abspath $(src))
+else
 KO_MODULE_PATH := $(src)
+endif
 
 KO_MODULE_SRC  :=
 

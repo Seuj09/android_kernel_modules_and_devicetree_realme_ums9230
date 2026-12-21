@@ -1190,11 +1190,9 @@ static int sprd_platform_routing_probe(struct platform_device *pdev)
 		&sprd_soc_routing_platform, NULL, 0);
 }
 
-static int sprd_platform_routing_remove(struct platform_device *pdev)
+static void sprd_platform_routing_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-
-	return 0;
 }
 
 static const struct of_device_id sprd_pcm_routing_of_match[] = {

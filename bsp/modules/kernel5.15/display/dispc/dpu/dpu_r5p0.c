@@ -824,7 +824,10 @@ static void dpu_stop(struct dpu_context *ctx)
 	if (ctx->if_type == SPRD_DPU_IF_DPI)
 		DPU_REG_SET(ctx->base + REG_DPU_CTRL, BIT_DPU_STOP);
 
-	dpu_wait_stop_done(ctx);
+	if (ctx->enabled)
+		dpu_wait_stop_done(ctx);
+	else
+		ctx->stopped = true;
 
 	for (i = 1; ; i++) {
 		reg_val = DPU_REG_RD(ctx->base + REG_DPU_STS0);
@@ -833,7 +836,7 @@ static void dpu_stop(struct dpu_context *ctx)
 			break;
 		} else {
 			mdelay(1);
-			pr_info("waiting dpu idle for stop\n");
+			pr_debug("waiting dpu idle for stop\n");
 		}
 		if (i == 50) {
 			pr_err("wait for dpu idle for stop timeout\n");

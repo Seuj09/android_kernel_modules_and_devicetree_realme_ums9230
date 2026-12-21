@@ -490,7 +490,11 @@ int sprd_cfg80211_change_iface(struct wiphy *wiphy, struct net_device *ndev,
 	return ret;
 }
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+			  int link_id, u8 key_index, bool pairwise, const u8 *mac_addr,
+			  struct key_params *params)
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 int sprd_cfg80211_add_key(struct wiphy *wiphy, struct net_device *ndev,
 			  int link_id, u8 key_index, bool pairwise, const u8 *mac_addr,
 			  struct key_params *params)
@@ -500,7 +504,15 @@ int sprd_cfg80211_add_key(struct wiphy *wiphy, struct net_device *ndev,
 			  struct key_params *params)
 #endif
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+	struct sprd_vif *vif = container_of(wdev, struct sprd_vif, wdev);
+	struct net_device *ndev = wdev->netdev;
+
+	if (!ndev)
+		return -ENODEV;
+#else
 	struct sprd_vif *vif = netdev_priv(ndev);
+#endif
 
 	netdev_info(ndev, "%s key_index=%d, pairwise=%d, key_len=%d\n",
 		    __func__, key_index, pairwise, params->key_len);
@@ -520,7 +532,10 @@ int sprd_cfg80211_add_key(struct wiphy *wiphy, struct net_device *ndev,
 					       mac_addr);
 }
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_del_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+			  int link_id, u8 key_index, bool pairwise, const u8 *mac_addr)
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 int sprd_cfg80211_del_key(struct wiphy *wiphy, struct net_device *ndev,
 			 int link_id, u8 key_index, bool pairwise, const u8 *mac_addr)
 #else
@@ -528,7 +543,15 @@ int sprd_cfg80211_del_key(struct wiphy *wiphy, struct net_device *ndev,
 			  u8 key_index, bool pairwise, const u8 *mac_addr)
 #endif
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+	struct sprd_vif *vif = container_of(wdev, struct sprd_vif, wdev);
+	struct net_device *ndev = wdev->netdev;
+
+	if (!ndev)
+		return -ENODEV;
+#else
 	struct sprd_vif *vif = netdev_priv(ndev);
+#endif
 
 	netdev_info(ndev, "%s key_index=%d, pairwise=%d\n",
 		    __func__, key_index, pairwise);
@@ -571,7 +594,10 @@ int sprd_cfg80211_set_default_key(struct wiphy *wiphy, struct net_device *ndev,
 	return sprd_set_def_key(vif->priv, vif, key_index);
 }
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_set_default_mgmt_key(struct wiphy *wiphy,
+				       struct wireless_dev *wdev, int link_id, u8 key_index)
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 int sprd_cfg80211_set_default_mgmt_key(struct wiphy *wiphy,
 				       struct net_device *netdev, int link_id, u8 key_index)
 #else
@@ -712,10 +738,18 @@ int sprd_cfg80211_start_ap(struct wiphy *wiphy, struct net_device *ndev,
 	return ret;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0))
+int sprd_cfg80211_change_beacon(struct wiphy *wiphy, struct net_device *ndev,
+				struct cfg80211_ap_update *info)
+{
+	struct cfg80211_beacon_data *beacon = &info->beacon;
+	struct sprd_vif *vif = netdev_priv(ndev);
+#else
 int sprd_cfg80211_change_beacon(struct wiphy *wiphy, struct net_device *ndev,
 				struct cfg80211_beacon_data *beacon)
 {
 	struct sprd_vif *vif = netdev_priv(ndev);
+#endif
 
 	netdev_info(ndev, "%s\n", __func__);
 #ifdef ENABLE_DFS
@@ -758,8 +792,13 @@ int sprd_cfg80211_stop_ap(struct wiphy *wiphy, struct net_device *ndev)
 	return 0;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_add_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+			      const u8 *mac, struct station_parameters *params)
+#else
 int sprd_cfg80211_add_station(struct wiphy *wiphy, struct net_device *ndev,
 			      const u8 *mac, struct station_parameters *params)
+#endif
 {
 	return 0;
 }
@@ -786,10 +825,21 @@ int sprd_p2p_go_del_station(struct sprd_priv *priv, struct sprd_vif *vif,
 	return 0;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_del_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+			      struct station_del_parameters *params)
+{
+	struct sprd_vif *vif = container_of(wdev, struct sprd_vif, wdev);
+	struct net_device *ndev = wdev->netdev;
+
+	if (!ndev)
+		return -ENODEV;
+#else
 int sprd_cfg80211_del_station(struct wiphy *wiphy, struct net_device *ndev,
 			      struct station_del_parameters *params)
 {
 	struct sprd_vif *vif = netdev_priv(ndev);
+#endif
 
 	if (!params->mac) {
 		netdev_dbg(ndev, "ignore NULL MAC address!\n");
@@ -807,12 +857,31 @@ out:
 	return 0;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_change_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+				 const u8 *mac, struct station_parameters *params)
+#else
 int sprd_cfg80211_change_station(struct wiphy *wiphy, struct net_device *ndev,
 				 const u8 *mac, struct station_parameters *params)
+#endif
 {
 	return 0;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+			      const u8 *mac, struct station_info *sinfo)
+{
+	struct sprd_vif *vif = container_of(wdev, struct sprd_vif, wdev);
+	struct net_device *ndev = wdev->netdev;
+	struct sprd_sta_info sta = { 0 };
+	struct sprd_rate_info *tx_rate = NULL;
+	struct sprd_rate_info *rx_rate = NULL;
+	int ret;
+
+	if (!ndev)
+		return -ENODEV;
+#else
 int sprd_cfg80211_get_station(struct wiphy *wiphy, struct net_device *ndev,
 			      const u8 *mac, struct station_info *sinfo)
 {
@@ -821,6 +890,7 @@ int sprd_cfg80211_get_station(struct wiphy *wiphy, struct net_device *ndev,
 	struct sprd_rate_info *tx_rate = NULL;
 	struct sprd_rate_info *rx_rate = NULL;
 	int ret;
+#endif
 
 	sinfo->filled |= BIT(NL80211_STA_INFO_TX_BYTES) |
 	    BIT(NL80211_STA_INFO_TX_PACKETS) |
@@ -1194,7 +1264,11 @@ err:
 	return ret;
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0))
+int sprd_cfg80211_set_wiphy_params(struct wiphy *wiphy, int radio_idx, u32 changed)
+#else
 int sprd_cfg80211_set_wiphy_params(struct wiphy *wiphy, u32 changed)
+#endif
 {
 	struct sprd_priv *priv = wiphy_priv(wiphy);
 	u16 rts = 0, frag = 0;
@@ -1248,10 +1322,18 @@ int sprd_cfg80211_flush_pmksa(struct wiphy *wiphy, struct net_device *ndev)
 }
 
 /* P2P related stuff */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+int sprd_cfg80211_remain_on_channel(struct wiphy *wiphy,
+				    struct wireless_dev *wdev,
+				    struct ieee80211_channel *chan,
+				    unsigned int duration, u64 *cookie,
+				    const u8 *link_addr)
+#else
 int sprd_cfg80211_remain_on_channel(struct wiphy *wiphy,
 				    struct wireless_dev *wdev,
 				    struct ieee80211_channel *chan,
 				    unsigned int duration, u64 *cookie)
+#endif
 {
 	struct sprd_vif *vif = container_of(wdev, struct sprd_vif, wdev);
 	enum nl80211_channel_type channel_type = 0;
@@ -1768,7 +1850,11 @@ static struct cfg80211_ops sprd_cfg80211_ops = {
 
 void sprd_timer_scan_timeout(struct timer_list *t)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct sprd_priv *priv = timer_container_of(priv, t, scan_timer);
+#else
 	struct sprd_priv *priv = from_timer(priv, t, scan_timer);
+#endif
 
 	sprd_scan_timeout(priv, t);
 }

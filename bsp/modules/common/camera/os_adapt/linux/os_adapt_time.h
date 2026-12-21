@@ -32,7 +32,7 @@ typedef struct timeval timeval;
 
 
 #define os_find_container(var, callback_timer, timer_fieldname) \
-     from_timer(var, callback_timer, timer_fieldname)
+     timer_container_of(var, callback_timer, timer_fieldname)
 
 typedef void (*timer_callback_func)(struct timer_list *t);
 
@@ -69,7 +69,7 @@ static inline void os_adapt_time_get_ts(timespec *ts)
 
 static inline void os_adapt_time_del_timer_sync(struct timer_list *cam_timer)
 {
-     del_timer_sync(cam_timer);
+     timer_delete_sync(cam_timer);
 }
 
 static inline void os_adapt_time_udelay(unsigned int x)

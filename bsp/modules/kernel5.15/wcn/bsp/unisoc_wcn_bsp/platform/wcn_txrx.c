@@ -436,8 +436,7 @@ int mdbg_ring_init(void)
 		return -MDBG_ERR_MALLOC_FAIL;
 	}
 
-	ring_dev->rw_wake_lock = wakeup_source_create("mdbg_wake_lock");
-	wakeup_source_add(ring_dev->rw_wake_lock);
+	ring_dev->rw_wake_lock = wakeup_source_register(NULL, "mdbg_wake_lock");
 	spin_lock_init(&ring_dev->rw_lock);
 	mutex_init(&ring_dev->mdbg_read_mutex);
 	INIT_LIST_HEAD(&ring_dev->rx_head);
@@ -460,8 +459,7 @@ void mdbg_ring_remove(void)
 	MDBG_FUNC_ENTERY;
 	if (g_match_config && !g_match_config->unisoc_wcn_pcie)
 		mdbg_pt_ring_unreg();
-	wakeup_source_remove(ring_dev->rw_wake_lock);
-	wakeup_source_destroy(ring_dev->rw_wake_lock);
+	wakeup_source_unregister(ring_dev->rw_wake_lock);
 	cancel_work_sync(&ring_dev->rx_task);
 	mdbg_ring_destroy(ring_dev->ring);
 	list_for_each_entry_safe(pos, next, &ring_dev->rx_head, entry) {

@@ -122,8 +122,13 @@ unsigned int priority_map_to_qos_index(int priority)
 
 void qos_update_wmmac_edcaftime_timeout(struct timer_list *t)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct sprd_wmmac_params *wmmac =
+	    timer_container_of(wmmac, t, wmmac_edcaf_timer);
+#else
 	struct sprd_wmmac_params *wmmac =
 	    from_timer(wmmac, t, wmmac_edcaf_timer);
+#endif
 
 	/*restart edcaf timer per second */
 	mod_timer(&wmmac->wmmac_edcaf_timer,
@@ -345,7 +350,7 @@ void sc2355_qos_update_admitted_time(struct sprd_priv *priv, u8 tsid,
 		} else {
 			wmmac_admittedtime[ac] = 0;
 			if (timer_pending(&priv->wmmac.wmmac_edcaf_timer))
-				del_timer_sync(&priv->wmmac.wmmac_edcaf_timer);
+				timer_delete_sync(&priv->wmmac.wmmac_edcaf_timer);
 		}
 	}
 
@@ -529,7 +534,7 @@ void sc2355_qos_reset_wmmac_parameters(struct sprd_priv *priv)
 		wmmac_admittedtime[ac] = 0;
 	}
 	if (timer_pending(&priv->wmmac.wmmac_edcaf_timer))
-		del_timer_sync(&priv->wmmac.wmmac_edcaf_timer);
+		timer_delete_sync(&priv->wmmac.wmmac_edcaf_timer);
 
 	memset(&priv->wmmac.ac[0], 0, 4 * sizeof(struct wmm_ac_params));
 }

@@ -271,8 +271,7 @@ static void timerInit(void)
 	if (init_flag == 0) {
 		init_flag = 1;
 		INIT_WORK(&workTimeOut, work_timeOutFunc);
-		hrtimer_init(&g_timeOutTimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-		g_timeOutTimer.function = ledTimeOutCallback;
+		hrtimer_setup(&g_timeOutTimer, ledTimeOutCallback, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	}
 }
 #endif
@@ -1250,8 +1249,7 @@ static const struct sprd_flash_driver_ops flash_ic_ops_front = {
 //[ITD] modify transsion flash param by ping.luan@transsion.com 22/07/21 end
 };
 
-static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client,
-				const struct i2c_device_id *id)
+static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client)
 {
 	int ret = 0;
 	u8 device_id = 0;

@@ -1121,7 +1121,11 @@ int sc2332_start_ap(struct sprd_priv *priv, struct sprd_vif *vif, u8 *beacon,
 	ch = ieee80211_get_channel(priv->wiphy, freq);
 	if (ch) {
 		cfg80211_chandef_create(&chandef, ch, NL80211_CHAN_HT20);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 9, 0))
+		wiphy_lock(priv->wiphy);
+		cfg80211_ch_switch_notify(vif->ndev, &chandef, 0);
+		wiphy_unlock(priv->wiphy);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 		cfg80211_ch_switch_notify(vif->ndev, &chandef, 0, 0);
 #else
 		cfg80211_ch_switch_notify(vif->ndev, &chandef);

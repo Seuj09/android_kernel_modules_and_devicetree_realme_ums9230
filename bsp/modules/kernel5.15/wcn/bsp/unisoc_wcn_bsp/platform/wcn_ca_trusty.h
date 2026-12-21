@@ -78,7 +78,7 @@ struct KBC_LOAD_TABLE_G {
  */
 struct kernelbootcp_message {
 	u32 cmd;
-	u8  payload[0];
+	u8  payload[];
 };
 
 struct wcn_ca_tipc_ctx {

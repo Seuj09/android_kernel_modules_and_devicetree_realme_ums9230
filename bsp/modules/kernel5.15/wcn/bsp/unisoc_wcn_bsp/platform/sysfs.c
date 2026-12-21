@@ -340,9 +340,15 @@ static ssize_t wcn_sysfs_show_sw_ver(struct device *dev,
 static DEVICE_ATTR(sw_ver, 0444,
 		   wcn_sysfs_show_sw_ver, NULL);
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+static ssize_t wcn_sysfs_read_fwlog(struct file *filp, struct kobject *kobj,
+				    const struct bin_attribute *bin_attr,
+				    char *buffer, loff_t pos, size_t count)
+#else
 static ssize_t wcn_sysfs_read_fwlog(struct file *filp, struct kobject *kobj,
 				    struct bin_attribute *bin_attr,
 				    char *buffer, loff_t pos, size_t count)
+#endif
 {
 	return 0;
 }

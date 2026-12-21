@@ -11,6 +11,7 @@
 #include <linux/mm.h>
 #include <linux/mutex.h>
 #include <linux/time.h>
+#include <linux/vmalloc.h>
 #include <linux/sched/clock.h>
 #include <asm/div64.h>
 
@@ -297,6 +298,8 @@ out:
 
 void wcn_mem_ram_unmap(const void *mem, unsigned int count)
 {
+	if (!mem)
+		return;
 	//vm_unmap_ram(mem - offset_in_page(mem), count);
 	vunmap(mem - offset_in_page(mem));
 }

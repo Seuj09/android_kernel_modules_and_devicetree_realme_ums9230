@@ -918,9 +918,23 @@ static int fe_hw_free(struct snd_pcm_substream *substream,
 	return 0;
 }
 
+static int fe_dai_probe(struct snd_soc_dai *fe_dai);
+
 static struct snd_soc_dai_ops sprd_fe_dai_ops = {
+	.probe = fe_dai_probe,
 	.hw_params = fe_hw_params,
 	.hw_free = fe_hw_free,
+};
+
+static struct snd_soc_dai_ops sprd_fe_dai_compress_ops = {
+	.probe = fe_dai_probe,
+	.compress_new = snd_soc_new_compress,
+	.hw_params = fe_hw_params,
+	.hw_free = fe_hw_free,
+};
+
+static struct snd_soc_dai_ops sprd_fe_dai_probe_only_ops = {
+	.probe = fe_dai_probe,
 };
 
 /* add route for {aif_name, NULL, stream_name} */
@@ -972,7 +986,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_NORMAL_AP01,
 		.name = TO_STRING(FE_DAI_ID_NORMAL_AP01),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_NORMAL_AP01_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -999,7 +1012,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_NORMAL_AP23,
 		.name = TO_STRING(FE_DAI_ID_NORMAL_AP23),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_NORMAL_AP23_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1026,7 +1038,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_CAPTURE_DSP,
 		.name = TO_STRING(FE_DAI_ID_CAPTURE_DSP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_CAP_DSP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1043,7 +1054,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_FAST_P,
 		.name = TO_STRING(FE_DAI_ID_FAST_P),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_FAST_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1060,7 +1070,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_OFFLOAD,
 		.name = TO_STRING(FE_DAI_ID_OFFLOAD),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_OFFLOAD_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1071,14 +1080,12 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
-		.compress_new = snd_soc_new_compress,
-		.ops = &sprd_fe_dai_ops,
+		.ops = &sprd_fe_dai_compress_ops,
 	},
 	/* 5: FE_DAI_ID_VOICE */
 	{
 		.id = FE_DAI_ID_VOICE,
 		.name = TO_STRING(FE_DAI_ID_VOICE),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_VOICE_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1105,7 +1112,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_VOIP,
 		.name = TO_STRING(FE_DAI_ID_VOIP),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_VOIP_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1132,7 +1138,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_FM,
 		.name = TO_STRING(FE_DAI_ID_FM),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_FM_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1149,7 +1154,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_FM_CAPTURE_AP,
 		.name = TO_STRING(FE_DAI_ID_FM_CAPTURE_AP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_FM_CAP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1166,7 +1170,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_VOICE_CAPTURE,
 		.name = TO_STRING(FE_DAI_ID_VOICE_CAPTURE),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_VOICE_CAP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1183,7 +1186,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_LOOP,
 		.name = TO_STRING(FE_DAI_ID_LOOP),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_LOOP_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1210,7 +1212,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_A2DP_OFFLOAD,
 		.name = TO_STRING(FE_DAI_ID_A2DP_OFFLOAD),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_A2DP_OFFLOAD_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1221,14 +1222,12 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
-		.compress_new = snd_soc_new_compress,
-		.ops = &sprd_fe_dai_ops,
+		.ops = &sprd_fe_dai_compress_ops,
 	},
 	/* 12: FE_DAI_ID_A2DP_PCM */
 	{
 		.id = FE_DAI_ID_A2DP_PCM,
 		.name = TO_STRING(FE_DAI_ID_A2DP_PCM),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_A2DP_PCM_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1245,7 +1244,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_FM_CAP_DSP,
 		.name = TO_STRING(FE_DAI_ID_FM_CAP_DSP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_FM_CAP_DSP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1262,7 +1260,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_BTSCO_CAP_DSP,
 		.name = TO_STRING(FE_DAI_ID_BTSCO_CAP_DSP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_BTSCO_CAP_DSP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1279,7 +1276,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_FM_DSP,
 		.name = TO_STRING(FE_DAI_ID_FM_DSP),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_FM_DSP_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1296,7 +1292,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_DUMP,
 		.name = TO_STRING(FE_DAI_ID_DUMP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_DUMP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1313,7 +1308,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_BTSCO_CAP_AP,
 		.name = TO_STRING(FE_DAI_ID_BTSCO_CAP_AP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_BTCAP_AP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1330,7 +1324,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_VOICE_PCM_P,
 		.name = TO_STRING(FE_DAI_ID_VOICE_PCM_P),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_VOICE_PCM_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1373,7 +1366,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_HFP,
 		.name = TO_STRING(FE_DAI_ID_HFP),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_HFP_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1401,7 +1393,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_RECOGNISE_CAPTURE,
 		.name = TO_STRING(FE_DAI_ID_RECOGNISE_CAPTURE),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_RECOGNISE_CAP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1419,7 +1410,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_HIFI_P,
 		.name = TO_STRING(FE_DAI_ID_HIFI_P),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_HIFI_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1437,7 +1427,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_HIFI_FAST_P,
 		.name = TO_STRING(FE_DAI_ID_HIFI_FAST_P),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_HIFI_FAST_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1454,7 +1443,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_DP_P,
 		.name = "DisplayPort MultiMedia",
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "DisplayPort MultiMedia Playback",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1466,12 +1454,12 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
+		.ops = &sprd_fe_dai_probe_only_ops,
 	},
 	/* 25: FE_DAI_ID_MM_P */
 	{
 		.id = FE_DAI_ID_MM_P,
 		.name = TO_STRING(FE_DAI_ID_MM_P),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_MM_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1489,7 +1477,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_VAD_CAPTURE_DSP,
 		.name = TO_STRING(FE_DAI_ID_VAD_CAPTURE_DSP),
-		.probe = fe_dai_probe,
 		.capture = {
 			.stream_name = "FE_DAI_VAD_CAP_DSP_C",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1506,7 +1493,6 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 	{
 		.id = FE_DAI_ID_SPATIAL_AUD,
 		.name = TO_STRING(FE_DAI_ID_SPATIAL_AUD),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_SPATIAL_AUD_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1517,12 +1503,12 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
+		.ops = &sprd_fe_dai_probe_only_ops,
 	},
 	/* 28: FE_DAI_ID_DPBF_2 */
 	{
 		.id = FE_DAI_ID_DPBF_2,
 		.name = TO_STRING(FE_DAI_ID_DPBF_2),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_DPBF_2_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1533,12 +1519,12 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
+		.ops = &sprd_fe_dai_probe_only_ops,
 	},
 	/* 29: FE_DAI_ID_DPBF_3 */
 	{
 		.id = FE_DAI_ID_DPBF_3,
 		.name = TO_STRING(FE_DAI_ID_DPBF_3),
-		.probe = fe_dai_probe,
 		.playback = {
 			.stream_name = "FE_DAI_DPBF_3_P",
 			.rates = SNDRV_PCM_RATE_CONTINUOUS,
@@ -1549,6 +1535,7 @@ static struct snd_soc_dai_driver sprd_fe_dais[FE_DAI_ID_MAX] = {
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
+		.ops = &sprd_fe_dai_probe_only_ops,
 	},
  };
 
@@ -1569,10 +1556,9 @@ static int sprd_fe_dai_dev_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int sprd_fe_dai_dev_remove(struct platform_device *pdev)
+static void sprd_fe_dai_dev_remove(struct platform_device *pdev)
 {
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id sprd_dai_fe_dt_match[] = {

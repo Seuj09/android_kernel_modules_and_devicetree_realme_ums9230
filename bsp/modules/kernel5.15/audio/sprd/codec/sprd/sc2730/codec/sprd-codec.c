@@ -3770,7 +3770,7 @@ static int sprd_codec_soc_probe(struct snd_soc_component *codec)
 
 	codec_reconfig_dai_rate(codec);
 
-	dapm->idle_bias_off = 1;
+	snd_soc_dapm_set_idle_bias(dapm, false);
 
 	sprd_codec->codec = codec;
 
@@ -4178,13 +4178,12 @@ static int sprd_codec_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int sprd_codec_remove(struct platform_device *pdev)
+static void sprd_codec_remove(struct platform_device *pdev)
 {
 	struct sprd_codec_priv *sprd_codec = platform_get_drvdata(pdev);
 
 	sprd_codec_power_regulator_exit(sprd_codec);
 	snd_soc_unregister_component(&pdev->dev);
-	return 0;
 }
 
 #ifdef CONFIG_OF

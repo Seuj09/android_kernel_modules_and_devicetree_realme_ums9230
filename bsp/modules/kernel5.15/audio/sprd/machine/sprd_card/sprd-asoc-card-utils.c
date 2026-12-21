@@ -128,7 +128,7 @@ EXPORT_SYMBOL(asoc_sprd_register_card);
 
 static int
 asoc_sprd_card_sub_parse_of(struct device_node *np,
-			    struct asoc_simple_dai *dai,
+			    struct simple_util_dai *dai,
 			    struct snd_soc_dai_link_component *component,
 			    int *args_count, int *dai_id)
 {
@@ -169,7 +169,7 @@ asoc_sprd_card_sub_parse_of(struct device_node *np,
 	}
 
 	/* Get dai->name */
-	ret = snd_soc_of_get_dai_name(np, &component->dai_name);
+	ret = snd_soc_of_get_dai_name(np, &component->dai_name, 0);
 	if (ret < 0) {
 		if (ret != -EPROBE_DEFER) {
 			pr_err("ERR: %s get dai name for '%s' failed!(%d)\n",
@@ -242,10 +242,10 @@ static int asoc_sprd_card_parse_daifmt(struct device_node *node,
 	} else {
 		if (codec == bitclkmaster)
 			daifmt |= (codec == framemaster) ?
-			    SND_SOC_DAIFMT_CBM_CFM : SND_SOC_DAIFMT_CBM_CFS;
+			    SND_SOC_DAIFMT_CBP_CFP : SND_SOC_DAIFMT_CBP_CFC;
 		else
 			daifmt |= (codec == framemaster) ?
-			    SND_SOC_DAIFMT_CBS_CFM : SND_SOC_DAIFMT_CBS_CFS;
+			    SND_SOC_DAIFMT_CBC_CFP : SND_SOC_DAIFMT_CBC_CFC;
 	}
 
 	dai_link->dai_fmt = daifmt;
@@ -306,25 +306,34 @@ static int asoc_sprd_card_dai_link_of_misc(struct device_node *node,
 		dai_link->no_pcm = !!val[0];
 	pr_debug("%s no_pcm: %u\n", __func__, dai_link->no_pcm);
 
-	ret = of_property_read_u32(node, "dpcm-playback", val);
-	if (ret) {
-		if (ret != -EINVAL)
-			pr_warn("%s Read prop 'dpcm-playback' failed.\n",
-			__func__);
-		dai_link->dpcm_playback = 0;
-	} else
-		dai_link->dpcm_playback = !!val[0];
-	pr_debug("%s dpcm-playback: %u\n", __func__, dai_link->dpcm_playback);
+	{
+		bool dpcm_playback = false, dpcm_capture = false;
 
-	ret = of_property_read_u32(node, "dpcm-capture", val);
-	if (ret) {
-		if (ret != -EINVAL)
-			pr_warn("%s Read prop 'dpcm-capture' failed.\n",
-			__func__);
-		dai_link->dpcm_capture = 0;
-	} else
-		dai_link->dpcm_capture = !!val[0];
-	pr_debug("%s dpcm-capture: %u\n", __func__, dai_link->dpcm_capture);
+		ret = of_property_read_u32(node, "dpcm-playback", val);
+		if (ret) {
+			if (ret != -EINVAL)
+				pr_warn("%s Read prop 'dpcm-playback' failed.\n",
+					__func__);
+		} else {
+			dpcm_playback = !!val[0];
+		}
+		pr_debug("%s dpcm-playback: %u\n", __func__, dpcm_playback);
+
+		ret = of_property_read_u32(node, "dpcm-capture", val);
+		if (ret) {
+			if (ret != -EINVAL)
+				pr_warn("%s Read prop 'dpcm-capture' failed.\n",
+					__func__);
+		} else {
+			dpcm_capture = !!val[0];
+		}
+		pr_debug("%s dpcm-capture: %u\n", __func__, dpcm_capture);
+
+		if (dpcm_playback && !dpcm_capture)
+			dai_link->playback_only = 1;
+		else if (!dpcm_playback && dpcm_capture)
+			dai_link->capture_only = 1;
+	}
 
 	ret = of_property_read_u32_array(node, "trigger", val, 2);
 	if (ret) {
@@ -334,10 +343,10 @@ static int asoc_sprd_card_dai_link_of_misc(struct device_node *node,
 		dai_link->trigger[1] = 0;
 	} else {
 		if (val[0] >= SND_SOC_DPCM_TRIGGER_PRE &&
-		    val[0] <= SND_SOC_DPCM_TRIGGER_BESPOKE)
+		    val[0] <= SND_SOC_DPCM_TRIGGER_POST)
 			dai_link->trigger[0] = val[0];
 		if (val[1] >= SND_SOC_DPCM_TRIGGER_PRE &&
-		    val[1] <= SND_SOC_DPCM_TRIGGER_BESPOKE)
+		    val[1] <= SND_SOC_DPCM_TRIGGER_POST)
 			dai_link->trigger[1] = val[1];
 	}
 	pr_debug("%s trigger: %u %u\n", __func__, dai_link->trigger[0],
@@ -817,11 +826,11 @@ err:
 }
 EXPORT_SYMBOL(asoc_sprd_card_probe);
 
-int asoc_sprd_card_remove(struct platform_device *pdev)
+void asoc_sprd_card_remove(struct platform_device *pdev)
 {
 	struct snd_soc_card *card = platform_get_drvdata(pdev);
 
-	return asoc_sprd_card_unref(card);
+	asoc_sprd_card_unref(card);
 }
 EXPORT_SYMBOL(asoc_sprd_card_remove);
 

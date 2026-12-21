@@ -19,7 +19,9 @@
 #include "wcn_bus.h"
 #include <linux/time.h>
 #include <linux/version.h>
+#ifdef BUILD_WCN_PCIE
 #include <pci/pci.h>
+#endif
 
 
 #define DRVER_NAME      "wcn_pcie"

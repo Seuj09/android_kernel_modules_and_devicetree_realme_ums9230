@@ -6,6 +6,7 @@
  * Abstract : This file is a implementation for wcn sdio hal function
  */
 
+#include <linux/version.h>
 #include "sdiohal.h"
 
 static unsigned int sdiohal_rx_adapt_get(void)
@@ -211,8 +212,12 @@ int sdiohal_rx_thread(void *data)
 	static int times_count;
 
 	set_user_nice(current, -20);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	sched_set_fifo(current);
+#else
 	param.sched_priority = SDIO_RX_TASK_PRIO;
 	sched_setscheduler(current, SCHED_FIFO, &param);
+#endif
 	sdiohal_rx_adapt_set_dtbs(0);
 	sdiohal_rx_adapt_set_pac_num(1);
 

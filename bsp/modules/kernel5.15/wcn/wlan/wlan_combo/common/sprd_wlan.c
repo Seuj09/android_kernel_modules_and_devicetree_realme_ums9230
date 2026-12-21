@@ -132,6 +132,30 @@ static int sprd_wlan_probe(struct platform_device *pdev)
 	}
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0))
+static void sprd_wlan_remove(struct platform_device *pdev)
+{
+	struct wlan_match_data *p_match_data;
+	struct device_node *np = pdev->dev.of_node;
+	const struct of_device_id *of_id =
+		of_match_node(wlan_global_match_table, np);
+
+	if (!of_id) {
+		wl_err("%s not find matched id!", __func__);
+		return;
+	}
+
+	p_match_data = (struct wlan_match_data *)of_id->data;
+	if (!p_match_data) {
+		wl_err("%s not find matched data!", __func__);
+		return;
+	}
+
+	wl_info("%s %s %d.\n", __func__, of_id->compatible, p_match_data->hw_type);
+
+	sprd_iface_remove(pdev);
+}
+#else
 static int sprd_wlan_remove(struct platform_device *pdev)
 {
 	struct wlan_match_data *p_match_data;
@@ -154,6 +178,7 @@ static int sprd_wlan_remove(struct platform_device *pdev)
 
 	return sprd_iface_remove(pdev);
 }
+#endif
 
 static struct platform_driver sprd_wlan_driver = {
 	.probe = sprd_wlan_probe,

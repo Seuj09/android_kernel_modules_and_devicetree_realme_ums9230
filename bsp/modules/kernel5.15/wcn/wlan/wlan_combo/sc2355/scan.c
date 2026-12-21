@@ -195,7 +195,7 @@ static void sc2355_cancel_scan(struct sprd_vif *vif)
 
 	if (priv->scan_vif && priv->scan_vif == vif) {
 		if (timer_pending(&priv->scan_timer))
-			del_timer_sync(&priv->scan_timer);
+			timer_delete_sync(&priv->scan_timer);
 
 		spin_lock_bh(&priv->scan_lock);
 
@@ -243,7 +243,11 @@ static void sc2355_cancel_sched_scan(struct sprd_vif *vif)
 
 void sc2355_scan_timeout(struct timer_list *t)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0))
+	struct sprd_priv *priv = timer_container_of(priv, t, scan_timer);
+#else
 	struct sprd_priv *priv = from_timer(priv, t, scan_timer);
+#endif
 	struct cfg80211_scan_info info = { 0 };
 	struct sprd_api_version_t *api = (&priv->sync_api)->api_array;
 	u8 fw_ver = 0;

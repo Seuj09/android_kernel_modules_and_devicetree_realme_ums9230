@@ -4,9 +4,11 @@
  *
  */
 #include <linux/debugfs.h>
+#include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/sched.h>
 #include <linux/seq_file.h>
+#include <linux/version.h>
 #include "wcn_bus.h"
 #include <uapi/linux/sched/types.h>
 #include "bus_common.h"
@@ -781,8 +783,8 @@ static void wcn_sipc_sblk_notifer(int event, void *data)
 	if (unlikely(!sipc_chn))
 		return;
 	if (SIPC_WIFI_CMD_RX == sipc_chn->index)
-		WCN_INFO("%s  %d index:%d  event:%x",
-			  __func__, __LINE__, sipc_chn->index, event);
+		WCN_DBG("%s  %d index:%d  event:%x",
+			 __func__, __LINE__, sipc_chn->index, event);
 	switch (event) {
 	case SBLOCK_NOTIFY_RECV:
 		wcn_sipc_sblk_recv(sipc_chn);
@@ -881,10 +883,14 @@ int wcn_sipc_work_func(void *work)
 	u8 chntype = 0;
 	u64 wait_comp_pt = 0, dur_comp_pt = 0;
 	struct sipc_chn_info *sipc_chn = (struct sipc_chn_info *)work;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	sched_set_fifo(current);
+#else
 	struct sched_param param = {.sched_priority = 91};
 
 	/* set the thread as a real time thread, and its priority is 90 */
 	sched_setscheduler(current, SCHED_RR, &param);
+#endif
 
 RETRY:
 	if (SIPC_CHN_STATUS(sipc_chn->chn) == SIPC_CHANNEL_UNCREATED)

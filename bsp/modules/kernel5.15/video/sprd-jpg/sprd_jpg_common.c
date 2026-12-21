@@ -323,7 +323,7 @@ int jpg_get_iova(struct jpg_dev_t *hw_dev,
 			goto err_attach;
 		}
 
-		table = dma_buf_map_attachment(attachment, DMA_BIDIRECTIONAL);
+		table = dma_buf_map_attachment_unlocked(attachment, DMA_BIDIRECTIONAL);
 		if (IS_ERR_OR_NULL(table)) {
 			pr_err("Failed to map attachment=%p\n", attachment);
 			ret = PTR_ERR(table);
@@ -406,7 +406,7 @@ err_kzalloc:
 			ret, iommu_ummap_data.iova_addr, iommu_ummap_data.iova_size);
 	}
 err_iommu_map:
-	dma_buf_unmap_attachment(attachment, table, DMA_BIDIRECTIONAL);
+	dma_buf_unmap_attachment_unlocked(attachment, table, DMA_BIDIRECTIONAL);
 err_map_attachment:
 	dma_buf_detach(dmabuf, attachment);
 err_attach:
@@ -458,7 +458,7 @@ int jpg_free_iova(struct jpg_dev_t *hw_dev,
 		}
 		pr_debug("sprd_iommu_unmap success: iova_addr=%llu size=%llu\n",
 			ummapdata->iova_addr, ummapdata->size);
-		dma_buf_unmap_attachment(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
+		dma_buf_unmap_attachment_unlocked(entry->attachment, entry->table, DMA_BIDIRECTIONAL);
 		dma_buf_detach(entry->dmabuf, entry->attachment);
 		dma_buf_put(entry->dmabuf);
 		kfree(entry);

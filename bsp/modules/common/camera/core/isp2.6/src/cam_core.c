@@ -6962,7 +6962,7 @@ static void camcore_dumpraw_deinit(struct camera_module *module)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
 static void camcore_timer_callback(struct timer_list *t)
 {
-	struct camera_module *module = from_timer(module, t, cam_timer);
+	struct camera_module *module = timer_container_of(module, t, cam_timer);
 #else
 static void camcore_timer_callback(unsigned long data)
 {
@@ -7021,7 +7021,7 @@ static int camcore_timer_start(struct timer_list *cam_timer,
 static int camcore_timer_stop(struct timer_list *cam_timer)
 {
 	pr_debug("stop timer\n");
-	del_timer_sync(cam_timer);
+	timer_delete_sync(cam_timer);
 	return 0;
 }
 
@@ -9735,8 +9735,7 @@ static int camcore_probe(struct platform_device *pdev)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
 	pm_runtime_set_active(&pdev->dev);
 	pm_runtime_enable(&pdev->dev);
-	group->ws = wakeup_source_create("Camdrv Wakeuplock");
-	wakeup_source_add(group->ws);
+	group->ws = wakeup_source_register(&pdev->dev, "Camdrv Wakeuplock");
 #endif
 
 	/* for get ta status
@@ -9759,13 +9758,13 @@ probe_pw_fail:
 	return ret;
 }
 
-static int camcore_remove(struct platform_device *pdev)
+static void camcore_remove(struct platform_device *pdev)
 {
 	struct camera_group *group = NULL;
 
 	if (!pdev) {
 		pr_err("fail to get valid input ptr\n");
-		return -EFAULT;
+		return;
 	}
 
 	group = image_dev.this_device->platform_data;
@@ -9776,15 +9775,12 @@ static int camcore_remove(struct platform_device *pdev)
 		if (group->ca_conn)
 			cam_trusty_disconnect();
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
-		wakeup_source_remove(group->ws);
-		wakeup_source_destroy(group->ws);
+		wakeup_source_unregister(group->ws);
 #endif
 		cam_buf_kernel_sys_vfree(group);
 		image_dev.this_device->platform_data = NULL;
 	}
 	misc_deregister(&image_dev);
-
-	return 0;
 }
 
 static const struct of_device_id sprd_cam_of_match[] = {
@@ -9816,4 +9812,4 @@ module_platform_driver(sprd_img_driver);
 MODULE_DESCRIPTION("SPRD CAM Driver");
 MODULE_AUTHOR("Multimedia_Camera@SPRD");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
