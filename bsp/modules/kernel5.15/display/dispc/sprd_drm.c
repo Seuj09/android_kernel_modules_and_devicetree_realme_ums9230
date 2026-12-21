@@ -10,6 +10,7 @@
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
 #include <linux/of_reserved_mem.h>
+#include <linux/platform_device.h>
 #include <linux/spi/spi.h>
 
 #include <drm/drm_atomic_helper.h>

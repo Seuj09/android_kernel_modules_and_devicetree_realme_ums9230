@@ -11,6 +11,7 @@
 #include <linux/of_irq.h>
 #include <linux/of_graph.h>
 #include <linux/of_platform.h>
+#include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
 #include <video/mipi_display.h>
 
