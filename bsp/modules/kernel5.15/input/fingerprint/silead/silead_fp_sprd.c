@@ -502,7 +502,7 @@ static int silfp_resource_init(struct silfp_data *fp_dev, struct fp_dev_init_t *
 
     if (dev_info && fp_dev->pin.spi_id && (fp_dev->pin.spi_id <= 32)) {
         dev_info->dev_id = fp_dev->pin.spi_id;
-        strncpy(dev_info->ta,TANAME,sizeof(dev_info->ta));
+        strscpy(dev_info->ta, TANAME, sizeof(dev_info->ta));
     }
 
     return status;

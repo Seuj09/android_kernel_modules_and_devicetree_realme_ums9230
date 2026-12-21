@@ -301,6 +301,9 @@ struct fp_dev_touch_info {
   #define SIL_EVENT_POWERDOWN     MSM_DRM_BLANK_POWERDOWN
   #define SIL_REGISTER_CLIENT(a)  do{ msm_drm_register_client(a); }while(0)
 #else
+#ifndef FB_EVENT_BLANK
+  #define FB_EVENT_BLANK          0x09
+#endif
   #define SIL_EVENT_BLANK         FB_EVENT_BLANK
   #define SIL_EVENT_UNBLANK       FB_BLANK_UNBLANK
   #define SIL_EVENT_POWERDOWN     FB_BLANK_POWERDOWN

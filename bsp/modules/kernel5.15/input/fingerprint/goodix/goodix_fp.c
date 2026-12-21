@@ -23,6 +23,7 @@
 #include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/gpio.h>
+#include <linux/of.h>
 #include <linux/of_gpio.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
@@ -557,7 +558,7 @@ static const struct file_operations gf_fops = {
 	.release        = gf_release,
 };
 
-static char *gf_devnode(struct device *dev, umode_t *mode)
+static char *gf_devnode(const struct device *dev, umode_t *mode)
 {
 	if (mode)
 		*mode = 0666;
@@ -622,7 +623,7 @@ static int gf_probe(struct platform_device *pdev)
 		goto err_chrdev;
 	}
 
-	gf->cls = class_create(THIS_MODULE, GF_CLASS_NAME);
+	gf->cls = class_create(GF_CLASS_NAME);
 	if (IS_ERR(gf->cls)) {
 		rc = PTR_ERR(gf->cls);
 		goto err_cdev;
@@ -665,12 +666,12 @@ err_ws:
 	return rc;
 }
 
-static int gf_remove(struct platform_device *pdev)
+static void gf_remove(struct platform_device *pdev)
 {
 	struct gf_dev *gf = platform_get_drvdata(pdev);
 
 	if (!gf)
-		return 0;
+		return;
 #ifdef CONFIG_PULSECORE
 	if (gf->screen_nb_registered) {
 		pulsecore_unregister_screen_notifier(&gf->screen_nb);
@@ -688,7 +689,6 @@ static int gf_remove(struct platform_device *pdev)
 	unregister_chrdev_region(gf->devt, 1);
 	if (gf->ws)
 		wakeup_source_unregister(gf->ws);
-	return 0;
 }
 
 static const struct of_device_id gf_of_match[] = {

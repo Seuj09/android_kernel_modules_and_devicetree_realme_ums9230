@@ -54,6 +54,8 @@
 #include <linux/of_device.h>
 #include <linux/of_gpio.h>
 #include <linux/of_platform.h>
+#include <linux/platform_device.h>
+#include <linux/poll.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/regulator/consumer.h>
 #include <linux/gpio.h>
@@ -430,20 +432,20 @@ static int silfp_netlink_reinit(struct silfp_data *fp_dev)
     return silfp_netlink_destroy(fp_dev);
 }
 
-static unsigned int silfp_poll(struct file *fd, poll_table *wait)
+static __poll_t silfp_poll(struct file *fd, poll_table *wait)
 {
     struct silfp_data *fp_dev;
-    unsigned int mask = 0;
+    __poll_t mask = 0;
 
     if (!fd) {
-        return -EINVAL;
+        return EPOLLERR;
     }
 
     fp_dev = fd->private_data;
     poll_wait(fd, &fp_dev->read_queue, wait);
 
     if (!list_empty(&fp_dev->msg_q)) {
-        mask |= POLLIN | POLLRDNORM;
+        mask |= EPOLLIN | EPOLLRDNORM;
     }
 
     return mask;
@@ -904,7 +906,7 @@ static int silfp_class_init(void)
 {
     int ret = 0;
     struct device *silfp_class_device;
-    fp_cls = class_create(THIS_MODULE, CLASS_NODE);
+    fp_cls = class_create(CLASS_NODE);
 
     if (IS_ERR(fp_cls)) {
         LOG_MSG_DEBUG(ERR_LOG, "Failed to create class %s!\n", CLASS_NODE);
@@ -1554,7 +1556,7 @@ err_devt:
     return status;
 }
 
-static int silfp_remove(struct platform_device *spi)
+static void silfp_remove(struct platform_device *spi)
 {
     struct silfp_data	*fp_dev = platform_get_drvdata(spi);
 
@@ -1574,8 +1576,6 @@ static int silfp_remove(struct platform_device *spi)
     if (fp_dev->users == 0)
         kfree(fp_dev);
     mutex_unlock(&device_list_lock);
-
-    return 0;
 }
 
 static const struct of_device_id sildev_dt_ids[] = {
@@ -1622,7 +1622,7 @@ int silfp_dev_init(void)
         return status;
     }
 
-    silfp_class = class_create(THIS_MODULE, "silead_fp");
+    silfp_class = class_create("silead_fp");
     if (IS_ERR(silfp_class)) {
         unregister_chrdev(FP_DEV_MAJOR, silfp_driver.driver.name);
         return PTR_ERR(silfp_class);
