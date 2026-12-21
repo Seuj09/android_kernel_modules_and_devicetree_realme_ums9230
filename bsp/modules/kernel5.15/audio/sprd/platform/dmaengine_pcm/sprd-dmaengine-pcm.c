@@ -498,7 +498,7 @@ static int snd_pcm_dmabuf_attach(struct snd_pcm_substream *substream, int fd)
 		goto err_put;
 	}
 
-	sgt = dma_buf_map_attachment(attachment, dir);
+	sgt = dma_buf_map_attachment_unlocked(attachment, dir);
 	if (IS_ERR(sgt)) {
 		ret = PTR_ERR(sgt);
 		goto err_detach;
@@ -547,7 +547,7 @@ static int snd_pcm_dmabuf_attach(struct snd_pcm_substream *substream, int fd)
 	return 0;
 
 err_runtime_buf:
-	dma_buf_unmap_attachment(attachment, sgt, dir);
+	dma_buf_unmap_attachment_unlocked(attachment, sgt, dir);
 err_detach:
 	dma_buf_detach(dmabuf, attachment);
 err_put:
@@ -578,7 +578,7 @@ static void snd_pcm_dmabuf_detach(struct snd_pcm_substream *substream)
 	list_del(&pcm_attach->list);
 	mutex_unlock(&obj->lock);
 
-	dma_buf_unmap_attachment(attachment, pcm_attach->sgt, pcm_attach->dir);
+	dma_buf_unmap_attachment_unlocked(attachment, pcm_attach->sgt, pcm_attach->dir);
 	dma_buf_detach(dmabuf, attachment);
 	dma_buf_put(dmabuf);
 	mmap_attachment[substream->stream] = NULL;
