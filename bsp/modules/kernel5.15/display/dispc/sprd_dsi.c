@@ -369,8 +369,6 @@ void sprd_dsi_encoder_disable_force(struct drm_crtc *crtc)
 
 void sprd_dsi_handover_disable(struct sprd_dsi *dsi)
 {
-	struct sprd_panel *panel;
-
 	if (!dsi)
 		return;
 
@@ -380,12 +378,24 @@ void sprd_dsi_handover_disable(struct sprd_dsi *dsi)
 		return;
 	}
 
+	sprd_dsi_set_work_mode(dsi, DSI_MODE_CMD);
+	sprd_dsi_lp_cmd_enable(dsi, true);
+
+	if (dsi->dsi_slave) {
+		sprd_dsi_set_work_mode(dsi->dsi_slave, DSI_MODE_CMD);
+		sprd_dsi_lp_cmd_enable(dsi->dsi_slave, true);
+	}
+
+	umb9230s_dsi_tx_lp_cmd_enable_for_cmd_mode(dsi->umb9230s);
+
 	if (dsi->panel) {
-		panel = container_of(dsi->panel, struct sprd_panel, base);
-		if (panel->esd_work_pending) {
-			cancel_delayed_work_sync(&panel->esd_work);
-			panel->esd_work_pending = false;
-		}
+		sprd_panel_handover_disable(dsi->panel);
+		if (dsi->phy && dsi->phy->ctx.ulps_enable)
+			sprd_dphy_ulps_enter(dsi->phy);
+
+		umb9230s_ready_for_panel_unprepare(dsi->umb9230s,
+				dsi->phy ? dsi->phy->ctx.ulps_enable : false);
+		sprd_panel_handover_unprepare(dsi->panel);
 	}
 
 	umb9230s_disable(dsi->umb9230s);

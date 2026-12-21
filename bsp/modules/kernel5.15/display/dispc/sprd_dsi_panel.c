@@ -13,6 +13,9 @@
 #include <linux/reboot.h>
 
 #include <linux/notifier.h>
+#ifdef CONFIG_PULSECORE
+#include <linux/pulsecore.h>
+#endif
 #include "sysfs/oplus_display_private_api.h"
 
 #include <drm/drm_atomic_helper.h>
@@ -468,8 +471,105 @@ static int sprd_panel_disable(struct drm_panel *p)
 	panel->enabled = false;
 	mutex_unlock(&panel->lock);
 
+#ifdef CONFIG_PULSECORE
+	pulsecore_set_screen_state(false);
+#endif
+
 	DRM_INFO("%s(),end\n", __func__);
 	return 0;
+}
+
+void sprd_panel_handover_disable(struct drm_panel *p)
+{
+	struct sprd_panel *panel;
+	struct mipi_dsi_host *host;
+	struct sprd_dsi *dsi;
+
+	if (!p)
+		return;
+
+	panel = to_sprd_panel(p);
+	if (!panel->slave || !panel->slave->host)
+		return;
+
+	host = panel->slave->host;
+	dsi = host_to_dsi(host);
+
+	DRM_INFO("%s()\n", __func__);
+
+	if (panel->esd_work_pending) {
+		cancel_delayed_work_sync(&panel->esd_work);
+		panel->esd_work_pending = false;
+	}
+
+	mutex_lock(&panel->lock);
+
+	if (dsi->umb9230s)
+		mutex_lock(&dsi->umb9230s->lock);
+
+	if ((panel->info.himax_sequence == 1) && tp_gesture != 1) {
+		sprd_panel_send_cmds(panel->slave,
+				     panel->info.cmds[HIMAX_CMD_CODE_SLEEP_IN_GESTURE_OFF],
+				     panel->info.cmds_len[HIMAX_CMD_CODE_SLEEP_IN_GESTURE_OFF]);
+	} else {
+		sprd_panel_send_cmds(panel->slave,
+				     panel->info.cmds[CMD_CODE_SLEEP_IN],
+				     panel->info.cmds_len[CMD_CODE_SLEEP_IN]);
+	}
+
+	if (dsi->umb9230s)
+		mutex_unlock(&dsi->umb9230s->lock);
+
+	panel->enabled = false;
+	mutex_unlock(&panel->lock);
+}
+
+void sprd_panel_handover_unprepare(struct drm_panel *p)
+{
+	struct sprd_panel *panel;
+	struct gpio_timing *timing;
+	int items, i;
+
+	if (!p)
+		return;
+
+	panel = to_sprd_panel(p);
+	DRM_INFO("%s()\n", __func__);
+
+	if (panel->info.reset_gpio) {
+		items = panel->info.rst_off_seq.items;
+		timing = panel->info.rst_off_seq.timing;
+		for (i = 0; i < items; i++) {
+			gpiod_direction_output(panel->info.reset_gpio,
+					       timing[i].level);
+			mdelay(timing[i].delay);
+		}
+	}
+
+	if (panel->info.panel_type != SPRD_PANEL_TYPE_AMOLED) {
+		if (panel->info.avee_gpio) {
+			gpiod_direction_output(panel->info.avee_gpio, 0);
+			mdelay(5);
+		}
+
+		if (panel->info.himax_sequence == 1) {
+			if (panel->info.avdd_gpio) {
+				items = panel->info.rst_off_avdd_seq.items;
+				timing = panel->info.rst_off_avdd_seq.timing;
+				for (i = 0; i < items; i++) {
+					gpiod_direction_output(panel->info.avdd_gpio,
+							       timing[i].level);
+					mdelay(timing[i].delay);
+				}
+			}
+		} else if (panel->info.avdd_gpio) {
+			gpiod_direction_output(panel->info.avdd_gpio, 0);
+			mdelay(5);
+		}
+	}
+
+	/* Allow panel bias rails to discharge cleanly before full re-init. */
+	mdelay(20);
 }
 
 static int sprd_panel_enable(struct drm_panel *p)
@@ -514,6 +614,10 @@ static int sprd_panel_enable(struct drm_panel *p)
 		panel->info.vrefresh_cmd_changed = true;
 
 	mutex_unlock(&panel->lock);
+
+#ifdef CONFIG_PULSECORE
+	pulsecore_set_screen_state(true);
+#endif
 
 	DRM_INFO("%s(),end!\n", __func__);
 	return 0;

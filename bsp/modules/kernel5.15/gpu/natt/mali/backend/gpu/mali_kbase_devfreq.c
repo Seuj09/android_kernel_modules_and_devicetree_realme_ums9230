@@ -705,9 +705,9 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 
 	dp->initial_freq = kbdev->current_freqs[0];
 #ifdef DEBUG_GPU_PERFORMANCE
-	dp->polling_ms = (unsigned int)gpu_pollingtime;
+	dp->polling_ms = 20;
 #else
-	dp->polling_ms = 100;
+	dp->polling_ms = 20;
 #endif
 	dp->target = kbase_devfreq_target;
 	dp->get_dev_status = kbase_devfreq_status;
@@ -745,7 +745,11 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 	data->downdifferential = 5;
 #endif
 
+#if IS_ENABLED(CONFIG_DEVFREQ_GOV_PULSEGPU)
+	kbdev->devfreq = devfreq_add_device(kbdev->dev, dp, "pulsegpu", data);
+#else
 	kbdev->devfreq = devfreq_add_device(kbdev->dev, dp, "simple_ondemand", data);
+#endif
 	if (IS_ERR(kbdev->devfreq)) {
 		err = PTR_ERR(kbdev->devfreq);
 		kbdev->devfreq = NULL;

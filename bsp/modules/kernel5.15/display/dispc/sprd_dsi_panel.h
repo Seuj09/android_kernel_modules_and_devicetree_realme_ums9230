@@ -177,6 +177,8 @@ int sprd_panel_parse_lcddtb(struct device_node *lcd_node,
 	struct sprd_panel *panel);
 void  sprd_panel_enter_doze(struct drm_panel *p);
 void  sprd_panel_exit_doze(struct drm_panel *p);
+void  sprd_panel_handover_disable(struct drm_panel *p);
+void  sprd_panel_handover_unprepare(struct drm_panel *p);
 int sprd_panel_send_vrefresh_cmd(struct sprd_panel *panel, int index);
 struct device_node *sprd_get_panel_node_by_name(void);
 int   private_panel_cabc(unsigned int level);

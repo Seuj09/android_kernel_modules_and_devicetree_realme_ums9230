@@ -314,19 +314,32 @@ static void sprd_dpu_atomic_enable(struct sprd_crtc *crtc)
 			sprd_dpu_resume(dpu);
 		} else if (!dpu->ctx.stopped && dpu->dsi && dpu->dsi->ctx.enabled) {
 			/*
-			 * Cleanly hand over from U-Boot splash to Linux 6.18 DRM:
-			 * stop the running U-Boot DPU and tear down U-Boot DSI/DPHY
-			 * so sprd_dpu_resume() resets/reconfigures DPU & IOMMU while
-			 * stopped and sprd_dsi_encoder_enable() runs a full DSI +
-			 * DPHY + drm_panel_prepare/enable sync (also keeping 6.18
-			 * drm_panel->prepared/enabled consistent on first blank).
+			 * Cleanly hand over from U-Boot splash to Linux 6.18 DRM
+			 * with a full screen-off hardware teardown (DPU stop +
+			 * DSI CMD + panel SLEEP_IN/ULPS/bias-off + DPHY/DSI off +
+			 * DPU clk/reset cycle) so sprd_dpu_resume() reprograms
+			 * DPU clocks/IOMMU from reset and sprd_dsi_encoder_enable()
+			 * performs a full DSI + DPHY + drm_panel_prepare/enable
+			 * bring-up cleanly on frame 1.
 			 */
 			DRM_INFO("clean handover from uboot display pipeline\n");
+			if (dpu->glb->enable)
+				dpu->glb->enable(&dpu->ctx);
 			if (dpu->core->stop)
 				dpu->core->stop(&dpu->ctx);
 			else
 				dpu->ctx.stopped = true;
 			sprd_dsi_handover_disable(dpu->dsi);
+			if (dpu->core->fini)
+				dpu->core->fini(&dpu->ctx);
+			if (dpu->clk->enable && dpu->clk->disable) {
+				if (!dpu->clk->enable(&dpu->ctx))
+					dpu->clk->disable(&dpu->ctx);
+			}
+			if (dpu->glb->suspend_reset)
+				dpu->glb->suspend_reset(&dpu->ctx);
+			if (dpu->glb->disable)
+				dpu->glb->disable(&dpu->ctx);
 		}
 		is_enable = false;
 	}
