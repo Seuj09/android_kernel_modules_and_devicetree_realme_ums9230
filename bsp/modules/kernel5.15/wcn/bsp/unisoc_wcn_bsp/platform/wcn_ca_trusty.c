@@ -101,8 +101,8 @@ static bool wcn_ca_tipc_connect(struct wcn_ca_tipc_ctx *tipc, const char *port)
 
 	chan = tipc_create_channel(NULL, &wcn_ca_chan_ops, tipc);
 	if (IS_ERR(chan)) {
-		WCN_ERR("wcn_ca create channel failed\n");
-		return PTR_ERR(chan);
+		WCN_ERR("wcn_ca create channel failed (%ld)\n", PTR_ERR(chan));
+		return false;
 	}
 
 	tipc->chan = chan;
@@ -113,8 +113,9 @@ static bool wcn_ca_tipc_connect(struct wcn_ca_tipc_ctx *tipc, const char *port)
 	chan_conn_ret = tipc_chan_connect(tipc->chan, port);
 	if (chan_conn_ret) {
 		WCN_ERR("fail to connect channel\n");
-		ret = false;
-		return ret;
+		tipc_chan_destroy(tipc->chan);
+		tipc->chan = NULL;
+		return false;
 	}
 	ret = true;
 
@@ -123,8 +124,9 @@ static bool wcn_ca_tipc_connect(struct wcn_ca_tipc_ctx *tipc, const char *port)
 		msecs_to_jiffies(2000));
 	if (timeout <= 0) {
 		WCN_ERR("fail to %s, waiting exit %ld!\n", __func__, timeout);
-		ret = false;
-		return ret;
+		tipc_chan_destroy(tipc->chan);
+		tipc->chan = NULL;
+		return false;
 	}
 
 	WCN_INFO("wcn_ca connect channel done\n");

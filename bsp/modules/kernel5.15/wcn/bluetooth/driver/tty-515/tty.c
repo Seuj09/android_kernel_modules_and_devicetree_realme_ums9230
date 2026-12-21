@@ -2378,20 +2378,16 @@ static int  mtty_sipc2_probe(struct platform_device *pdev)
                         "mtty: after parse device tree, name=%s, dst=%u, channel=%u, tx_bufid=%u, rx_bufid=%u\n",
                         pdata->name, pdata->dst, pdata->channel, pdata->tx_bufid, pdata->rx_bufid);
 
-    mtty = kzalloc(sizeof(struct mtty_device), GFP_KERNEL);
+    mtty = devm_kzalloc(&pdev->dev, sizeof(struct mtty_device), GFP_KERNEL);
     ttyBT_dev = &pdev->dev;
     if (mtty == NULL) {
-        mtty_destroy_pdata(&pdata);
         pr_err("mtty Failed to allocate device!\n");
         return -ENOMEM;
     }
-    memset(mtty, 0 ,sizeof(struct mtty_device));
 
     mtty->pdata = pdata;
     rval = mtty_sipc2_driver_init(mtty);
     if (rval) {
-        devm_kfree(&pdev->dev, mtty);
-        mtty_destroy_pdata(&pdata);
         dev_unisoc_bt_err(ttyBT_dev,
                             "mtty driver init error!\n");
         return -EINVAL;
@@ -2413,8 +2409,6 @@ static int  mtty_sipc2_probe(struct platform_device *pdev)
     if (!mtty->bt_rx_workqueue) {
         mtty_tty_driver_exit(mtty);
         kfree(mtty->port);
-        kfree(mtty);
-        mtty_destroy_pdata(&pdata);
         dev_unisoc_bt_err(ttyBT_dev,
                             "%s SPRDBT_RX_QUEUE create failed",
                             __func__);
@@ -2538,10 +2532,8 @@ static int mtty_sipc2_remove(struct platform_device *pdev)
     sprdwcn_bus_chn_deinit(&bt_sipc2_rx_ops);
     sprdwcn_bus_chn_deinit(&bt_sipc2_tx_ops);
     kfree(mtty->port);
-    mtty_destroy_pdata(&mtty->pdata);
     flush_workqueue(mtty_dev->bt_rx_workqueue);
     destroy_workqueue(mtty_dev->bt_rx_workqueue);
-    devm_kfree(&pdev->dev, mtty);
     platform_set_drvdata(pdev, NULL);
     sysfs_remove_group(&pdev->dev.kobj, &bluetooth_group);
     return 0;

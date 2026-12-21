@@ -241,6 +241,12 @@ int sprd_flash_ctrl(struct sprd_img_set_flash *set_flash)
 	unsigned int led_index = 0;
 	struct flash_device *flash_dev = s_flash_dev;
 
+	if (!set_flash || !flash_dev || set_flash->flash_index >= SPRD_FLASH_MAX) {
+		pr_err("ctrl: invalid flash_dev %p or index %u\n",
+		       flash_dev, set_flash ? set_flash->flash_index : 0xff);
+		return -EINVAL;
+	}
+
 	if (set_flash->led0_ctrl) {
 		led_index |= 1;
 		status = set_flash->led0_status;

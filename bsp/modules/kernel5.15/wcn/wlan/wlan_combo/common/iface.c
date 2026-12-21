@@ -1624,7 +1624,9 @@ next_intf:
 		list_del(&vif->vif_node);
 		spin_unlock_bh(&priv->list_lock);
 		rtnl_lock();
+		wiphy_lock(priv->wiphy);
 		sprd_del_iface(priv, vif);
+		wiphy_unlock(priv->wiphy);
 		rtnl_unlock();
 		goto next_intf;
 	}
@@ -1651,7 +1653,9 @@ static int iface_core_init(struct device *dev, struct sprd_priv *priv)
 	}
 
 	rtnl_lock();
+	wiphy_lock(wiphy);
 	wdev = sprd_add_iface(priv, "wlan%d", NL80211_IFTYPE_STATION, NULL);
+	wiphy_unlock(wiphy);
 	rtnl_unlock();
 	if (IS_ERR(wdev)) {
 		wiphy_unregister(wiphy);

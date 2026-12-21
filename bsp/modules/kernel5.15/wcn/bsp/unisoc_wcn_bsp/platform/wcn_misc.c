@@ -7,6 +7,7 @@
  * isn't easy to classify, then write it in this file.
  */
 
+#include <linux/io.h>
 #include <linux/mm.h>
 #include <linux/mutex.h>
 #include <linux/time.h>
@@ -224,10 +225,36 @@ static void *wcn_mem_ram_vmap(phys_addr_t start, size_t size,
 	void *vaddr;
 	phys_addr_t addr;
 	int retry = 0;
+	bool all_ram = true;
+
+	if (!size) {
+		*count = 0;
+		return NULL;
+	}
 
 	page_start = start - offset_in_page(start);
 	page_count = DIV_ROUND_UP(size + offset_in_page(start), PAGE_SIZE);
 	*count = page_count;
+
+	for (i = 0; i < page_count; i++) {
+		addr = page_start + i * PAGE_SIZE;
+		if (!pfn_valid(addr >> PAGE_SHIFT)) {
+			all_ram = false;
+			break;
+		}
+	}
+
+	if (!all_ram) {
+		vaddr = noncached ?
+			(void __force *)ioremap_wc(page_start, page_count * PAGE_SIZE) :
+			(void __force *)ioremap(page_start, page_count * PAGE_SIZE);
+		if (!vaddr) {
+			WCN_ERR("ioremap err for 0x%llx\n", (u64)start);
+			return NULL;
+		}
+		return vaddr + offset_in_page(start);
+	}
+
 	if (noncached)
 		prot = pgprot_noncached(PAGE_KERNEL);
 	else

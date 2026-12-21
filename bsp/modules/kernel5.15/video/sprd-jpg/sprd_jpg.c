@@ -40,7 +40,7 @@
 #define pr_fmt(fmt) "sprd-jpg: " fmt
 
 static struct jpg_dev_t hw_dev;
-static struct wakeup_source jpg_wakelock;
+static struct wakeup_source *jpg_wakelock;
 
 static char *jpg_clk_src[] = {
 	"clk_src_76m8",
@@ -130,7 +130,8 @@ static irqreturn_t jpg_isr(int irq, void *data)
 		return IRQ_NONE;
 
 	if (jpg_fp->is_clock_enabled == 0) {
-		__pm_stay_awake(&jpg_wakelock);
+		if (jpg_wakelock)
+			__pm_stay_awake(jpg_wakelock);
 		return IRQ_WAKE_THREAD;
 	}
 
@@ -217,7 +218,8 @@ static irqreturn_t jpg_isr_thread(int irq, void *data)
 		}
 		jpg_clk_disable(&hw_dev);
 	}
-	__pm_relax(&jpg_wakelock);
+	if (jpg_wakelock)
+		__pm_relax(jpg_wakelock);
 	return IRQ_HANDLED;
 }
 
@@ -697,6 +699,8 @@ static int jpg_probe(struct platform_device *pdev)
 	    hw_dev.jpg_cfg_data->qos_reg_offset;
 
 	sema_init(&hw_dev.jpg_mutex, 1);
+	mutex_init(&hw_dev.map_lock);
+	jpg_wakelock = wakeup_source_register(dev, "sprd-jpg");
 
 	init_waitqueue_head(&hw_dev.wait_queue_work_MBIO);
 	hw_dev.condition_work_MBIO = 0;
@@ -755,6 +759,10 @@ errout2:
 	misc_deregister(&jpg_dev);
 
 errout:
+	if (jpg_wakelock) {
+		wakeup_source_unregister(jpg_wakelock);
+		jpg_wakelock = NULL;
+	}
 	return ret;
 }
 
@@ -762,7 +770,10 @@ static int jpg_remove(struct platform_device *pdev)
 {
 	misc_deregister(&jpg_dev);
 
-	free_irq(hw_dev.irq, &hw_dev);
+	if (jpg_wakelock) {
+		wakeup_source_unregister(jpg_wakelock);
+		jpg_wakelock = NULL;
+	}
 
 	if (hw_dev.jpg_parent_clk)
 		clk_put(hw_dev.jpg_parent_clk);

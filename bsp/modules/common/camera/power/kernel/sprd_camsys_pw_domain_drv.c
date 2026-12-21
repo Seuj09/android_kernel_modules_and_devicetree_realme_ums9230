@@ -175,6 +175,7 @@ static int sprd_campw_probe(struct platform_device *pdev)
 {
 	struct device_node *np = pdev->dev.of_node;
 	struct camsys_power_ops *ops = NULL;
+	int ret;
 
 	pw_info = devm_kzalloc(&pdev->dev, sizeof(*pw_info), GFP_KERNEL);
 	if (IS_ERR_OR_NULL(pw_info)) {
@@ -190,7 +191,11 @@ static int sprd_campw_probe(struct platform_device *pdev)
 	}
 
 	pw_info->ops = ops;
-	pw_info->ops->sprd_campw_init(pdev, pw_info);
+	ret = pw_info->ops->sprd_campw_init(pdev, pw_info);
+	if (ret) {
+		pr_err("fail to init sprd_campw (%d)\n", ret);
+		return ret;
+	}
 	pw_info->pd.name = kstrdup(np->name, GFP_KERNEL);
 	pw_info->pd.power_off = sprd_cam_pw_off;
 	pw_info->pd.power_on = sprd_cam_pw_on;

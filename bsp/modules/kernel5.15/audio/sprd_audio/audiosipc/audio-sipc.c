@@ -283,6 +283,10 @@ static int aud_block_param_init(struct aud_block_param *block_param, int type)
 	else
 		return -1;
 
+	if (!buf_v) {
+		pr_err("%s audio_mem_vmap failed for 0x%x\n", __func__, buf_p);
+		return -ENOMEM;
+	}
 	memset_io((void *)buf_v, 0, size);
 	block_param->addr_p = buf_p;
 	block_param->addr_v = buf_v;

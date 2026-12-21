@@ -262,12 +262,26 @@ int csi_api_dt_node_init(struct device *dev, struct device_node *dn,
 
 	csi_info->mipi_csi_gate_eb = of_clk_get_by_name(dn,
 					"clk_mipi_csi_gate_eb");
+	if (IS_ERR(csi_info->mipi_csi_gate_eb)) {
+		pr_err("csi_dt_init: fail to get clk_mipi_csi_gate_eb (%ld)\n",
+			PTR_ERR(csi_info->mipi_csi_gate_eb));
+		return PTR_ERR(csi_info->mipi_csi_gate_eb);
+	}
 
 	csi_info->csi_eb_clk = of_clk_get_by_name(dn, "clk_csi_eb");
-
+	if (IS_ERR(csi_info->csi_eb_clk)) {
+		pr_err("csi_dt_init: fail to get clk_csi_eb (%ld)\n",
+			PTR_ERR(csi_info->csi_eb_clk));
+		return PTR_ERR(csi_info->csi_eb_clk);
+	}
 
 	/* csi src flag from sensor or csi */
 	csi_info->csi_src_eb = of_clk_get_by_name(dn, "mipi_csi_src_eb");
+	if (IS_ERR(csi_info->csi_src_eb)) {
+		pr_err("csi_dt_init: fail to get mipi_csi_src_eb (%ld)\n",
+			PTR_ERR(csi_info->csi_src_eb));
+		return PTR_ERR(csi_info->csi_src_eb);
+	}
 
 	regmap_syscon = syscon_regmap_lookup_by_phandle(dn,
 					"sprd,cam-ahb-syscon");

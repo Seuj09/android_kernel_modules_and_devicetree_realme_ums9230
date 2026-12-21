@@ -1309,11 +1309,21 @@ static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client,
 	}
 	if((LED1_BK == flash_index) || (LED2_BK == flash_index) ||
 		((LED1_BK_LED2_FRONT <= flash_index) && (LED1_LED2_BK >= flash_index))){
-		sprd_flash_register(&flash_ic_ops_bk, pdata, 0);
+		ret = sprd_flash_register(&flash_ic_ops_bk, pdata, 0);
+		if (ret) {
+			pr_info("ocp81375: sprd_flash_register rear returned %d\n", ret);
+			ocp81375_chip_en_set(pdata, false);
+			goto exit;
+		}
 	}
 	if((LED1_LED2_FRONT == flash_index) || (LED2_FRONT == flash_index) ||
 		((LED1_FRONT <= flash_index) && (LED1_FRONT_LED2_BK >= flash_index))){
-		sprd_flash_register(&flash_ic_ops_front, pdata, 1);
+		ret = sprd_flash_register(&flash_ic_ops_front, pdata, 1);
+		if (ret) {
+			pr_info("ocp81375: sprd_flash_register front returned %d\n", ret);
+			ocp81375_chip_en_set(pdata, false);
+			goto exit;
+		}
 	}
 	pdata->torch_en_gpio = of_get_named_gpio(dev->of_node, "flash-torch-en-gpios", 0);
 	if (gpio_is_valid(pdata->torch_en_gpio)) {
@@ -1330,6 +1340,8 @@ static int sprd_flash_ocp81375_driver_probe(struct i2c_client *client,
 	}
 	ocp81375_reg_value[REG_TORCH_CURRENT_LED1] = led1_level_torch[7];
 	ocp81375_reg_value[REG_TORCH_CURRENT_LED2] = led2_level_torch[7];
+	ocp81375_reg_value[REG_FLASH_CURRENT_LED1] = led1_level_flash[7];
+	ocp81375_reg_value[REG_FLASH_CURRENT_LED2] = led2_level_flash[7];
 	drv_data_tmp = pdata;
 	ocp81375_chip_en_set(pdata, false);
 	pr_info("flash-ic-driver ocp81375 probe succeed\n");

@@ -275,6 +275,10 @@ done:
 		memset(&roam_info, 0, sizeof(roam_info));
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 		roam_info.links[0].bss = bss;
+		if (!bss) {
+			roam_info.links[0].bssid = conn_info->bssid;
+			roam_info.links[0].channel = channel;
+		}
 #else
 		roam_info.bss = bss;
 #endif

@@ -333,7 +333,7 @@ static int sprd_flash_ic_driver_probe(struct i2c_client *client,
 	pdata->i2c_info = client;
 	mutex_init(&pdata->i2c_lock);
 
-	//pdata->i2c_info->addr = I2C_SLAVEADDR;
+	pdata->i2c_info->addr = I2C_SLAVEADDR;
 	pr_info("I2C_SLAVEADDR %x", pdata->i2c_info->addr);
 
 	ret = of_property_read_u32(dev->of_node,

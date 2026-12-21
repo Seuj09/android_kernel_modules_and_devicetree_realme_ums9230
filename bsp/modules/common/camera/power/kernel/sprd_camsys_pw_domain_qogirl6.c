@@ -255,8 +255,11 @@ static long sprd_campw_init(struct platform_device *pdev, struct camsys_power_in
 
 	/* read cam-ahb-syscon register*/
 	pw_info->u.qogirl6.ahb_map = syscon_regmap_lookup_by_phandle(np, "sprd,cam-ahb-syscon");
-	if (IS_ERR_OR_NULL(pw_info->u.qogirl6.ahb_map))
+	if (IS_ERR_OR_NULL(pw_info->u.qogirl6.ahb_map)) {
 		pr_err("fail to get sprd,cam-ahb-syscon\n");
+		return pw_info->u.qogirl6.ahb_map ?
+			PTR_ERR(pw_info->u.qogirl6.ahb_map) : -ENODEV;
+	}
 
 	/* read global register */
 	for (i = 0; i < ARRAY_SIZE(syscon_name); i++) {

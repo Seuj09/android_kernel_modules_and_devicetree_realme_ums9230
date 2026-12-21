@@ -808,11 +808,13 @@ int clock_enable_lite(struct vpu_platform_data *data)
 		}
 		dev_dbg(dev, "vsp clk_ahb_gate_vsp_eb: clk_prepare_enable ok.\n");
 	}
-	ret = clk_set_parent(clk->core_clk, clk->core_parent_clk);
+	if (clk->core_parent_clk) {
+		ret = clk_set_parent(clk->core_clk, clk->core_parent_clk);
 		if (ret) {
 			dev_err(dev, "clock[%s]: clk_set_parent() failed!", "clk_core");
 			goto error2;
 		}
+	}
 
 	ret = clk_prepare_enable(clk->core_clk);
 	if (ret) {

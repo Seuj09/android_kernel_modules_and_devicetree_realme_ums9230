@@ -249,9 +249,30 @@ void *sipc_pkt_txrx_mm(phys_addr_t start, size_t size)
 	unsigned int i;
 	void *vaddr;
 	phys_addr_t addr;
+	bool all_ram = true;
+
+	if (!size)
+		return NULL;
 
 	page_start = start - offset_in_page(start);
 	page_count = DIV_ROUND_UP(size + offset_in_page(start), PAGE_SIZE);
+
+	for (i = 0; i < page_count; i++) {
+		addr = page_start + i * PAGE_SIZE;
+		if (!pfn_valid(addr >> PAGE_SHIFT)) {
+			all_ram = false;
+			break;
+		}
+	}
+
+	if (!all_ram) {
+		vaddr = (void __force *)ioremap_wc(page_start,
+						   page_count * PAGE_SIZE);
+		if (!vaddr)
+			return NULL;
+		return vaddr + offset_in_page(start);
+	}
+
 	prot = pgprot_noncached(PAGE_KERNEL);
 
 	pages = kmalloc_array(page_count, sizeof(struct page *), GFP_KERNEL);
@@ -265,12 +286,14 @@ void *sipc_pkt_txrx_mm(phys_addr_t start, size_t size)
 		pages[i] = pfn_to_page(addr >> PAGE_SHIFT);
 	}
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-	vaddr = vmap(pages, page_count, VM_MAP, prot) + offset_in_page(start);
+	vaddr = vmap(pages, page_count, VM_MAP, prot);
 #else
-	vaddr = vm_map_ram(pages, page_count, -1, prot) + offset_in_page(start);
+	vaddr = vm_map_ram(pages, page_count, -1, prot);
 #endif
 	kfree(pages);
-	return vaddr;
+	if (!vaddr)
+		return NULL;
+	return vaddr + offset_in_page(start);
 }
 
 static inline int
@@ -298,7 +321,8 @@ sipc_pkt_mem_map(struct platform_device *pdev,
 */
 	smem->phy_base = 0x87380000;
 	smem->size = 0x00280000;
-	smem->page_count = smem->phy_base - offset_in_page(smem->phy_base);
+	smem->page_count = DIV_ROUND_UP(smem->size + offset_in_page(smem->phy_base),
+					PAGE_SIZE);
 	smem->virt_base = sipc_pkt_txrx_mm(smem->phy_base, smem->size);
 	if (unlikely(smem->virt_base == NULL)) {
 		wl_err("Failed mapping mem\n");
@@ -417,7 +441,9 @@ err_init_rx:
 	sipc_buf_mm_deinit(&txrx_mm->tx_buf->nlist);
 
 err_memunmap:
-	vm_unmap_ram(txrx_mm->smem.virt_base, txrx_mm->smem.page_count);
+	if (txrx_mm->smem.virt_base)
+		vunmap(txrx_mm->smem.virt_base -
+		       offset_in_page(txrx_mm->smem.virt_base));
 	kfree(txrx_mm);
 	hif->sipc_mm = NULL;
 	txrx_mm = NULL;
@@ -472,7 +498,8 @@ void sipc_txrx_buf_deinit(struct sprd_hif *hif)
 			sipc_txrx_buf_single_deinit(buf_mm);
 
 		if (sipc_mm->smem.virt_base)
-			vm_unmap_ram(sipc_mm->smem.virt_base, sipc_mm->smem.page_count);
+			vunmap(sipc_mm->smem.virt_base -
+			       offset_in_page(sipc_mm->smem.virt_base));
 
 		kfree(sipc_mm);
 		hif->sipc_mm = NULL;

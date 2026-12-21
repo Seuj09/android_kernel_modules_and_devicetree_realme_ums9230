@@ -239,11 +239,11 @@ int cam_buf_kmap(struct camera_buf *buf_info)
 	return 0;
 
 map_fail:
-	for (i = 0; i < 3; i++) {
+	while (--i >= 0) {
 		if ((buf_info->size[i] <= 0) ||
 			(buf_info->dmabuf_p[i] == NULL))
 			continue;
-		ret = cam_buf_unmap_kernel(buf_info, i);
+		cam_buf_unmap_kernel(buf_info, i);
 		buf_info->addr_k[i] = 0;
 		if (g_mem_dbg)
 			atomic_dec(&g_mem_dbg->ion_kmap_cnt);

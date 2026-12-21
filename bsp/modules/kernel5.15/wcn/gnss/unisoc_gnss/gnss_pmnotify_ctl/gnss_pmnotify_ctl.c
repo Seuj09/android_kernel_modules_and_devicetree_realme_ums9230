@@ -123,16 +123,21 @@ int gnss_pnt_ctl_init(void)
 	int err = 0;
 
 	pr_info("%s entry single ko\n", __func__);
+	init_waitqueue_head(&gnss_dev.gnss_sleep_wait);
 	err = misc_register(&gnss_pmnotify_ctl_device);
-	if (err)
+	if (err) {
 		pr_err("gnss_pmnotify_ctl_device add failed!!!\n");
+		return err;
+	}
 
 	err = register_pm_notifier(&gnss_pm_notifier);
-	if (err)
+	if (err) {
 		pr_err("gnss_pm_notifier add failed!!!\n");
-	init_waitqueue_head(&gnss_dev.gnss_sleep_wait);
+		misc_deregister(&gnss_pmnotify_ctl_device);
+		return err;
+	}
 
-	return err;
+	return 0;
 }
 
 void gnss_pnt_ctl_cleanup(void)
@@ -146,16 +151,21 @@ static int __init gnss_pmnotify_ctl_init(void)
 	int err = 0;
 
 	pr_info("%s entry multiple ko\n", __func__);
+	init_waitqueue_head(&gnss_dev.gnss_sleep_wait);
 	err = misc_register(&gnss_pmnotify_ctl_device);
-	if (err)
+	if (err) {
 		pr_err("gnss_pmnotify_ctl_device add failed!!!\n");
+		return err;
+	}
 
 	err = register_pm_notifier(&gnss_pm_notifier);
-	if (err)
+	if (err) {
 		pr_err("gnss_pm_notifier add failed!!!\n");
-	init_waitqueue_head(&gnss_dev.gnss_sleep_wait);
+		misc_deregister(&gnss_pmnotify_ctl_device);
+		return err;
+	}
 
-	return err;
+	return 0;
 }
 
 static void __exit gnss_pmnotify_ctl_cleanup(void)

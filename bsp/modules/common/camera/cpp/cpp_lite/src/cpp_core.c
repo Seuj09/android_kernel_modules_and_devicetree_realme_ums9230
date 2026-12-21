@@ -327,27 +327,21 @@ static int cppcore_probe(struct platform_device *pdev)
 		goto fail;
 	}
 
-	dev->md.minor = MISC_DYNAMIC_MINOR;
-	dev->md.name = CPP_DEVICE_NAME;
-	dev->md.fops = &cpp_fops;
-	dev->md.parent = NULL;
-	ret = misc_register(&dev->md);
-	if (ret) {
-		pr_err("fail to register misc devices\n");
-		return ret;
-	}
 	dev->pdev = pdev;
-	dev->md.this_device->of_node = pdev->dev.of_node;
-	dev->md.this_device->platform_data = (void *)dev;
 	dev->hw_info = (struct cpp_hw_info *)
 		of_device_get_match_data(&pdev->dev);
 	if (!dev->hw_info) {
 		pr_err("fail to get cpp_hw_info\n");
-		goto misc_fail;
+		ret = -EINVAL;
+		goto fail;
 	}
 	hw_info = dev->hw_info;
 	hw_info->pdev = pdev;
-	hw_info->cpp_probe(pdev, hw_info);
+	ret = hw_info->cpp_probe(pdev, hw_info);
+	if (ret) {
+		pr_err("fail to probe cpp hw (%d)\n", ret);
+		goto fail;
+	}
 	dev->io_base = hw_info->ip_cpp->io_base;
 	mutex_init(&dev->lock);
 	atomic_set(&dev->users, 0);
@@ -358,13 +352,22 @@ static int cppcore_probe(struct platform_device *pdev)
 	wakeup_source_add(dev->ws);
 #endif
 	platform_set_drvdata(pdev, (void *)dev);
+
+	dev->md.minor = MISC_DYNAMIC_MINOR;
+	dev->md.name = CPP_DEVICE_NAME;
+	dev->md.fops = &cpp_fops;
+	dev->md.parent = NULL;
+	ret = misc_register(&dev->md);
+	if (ret) {
+		pr_err("fail to register misc devices\n");
+		goto fail;
+	}
+	dev->md.this_device->of_node = pdev->dev.of_node;
+	dev->md.this_device->platform_data = (void *)dev;
 	CPP_TRACE("cpp probe OK\n");
 
 	return 0;
 
-misc_fail:
-	pr_err("fai to probe cpp module\n");
-	misc_deregister(&dev->md);
 fail:
 	return ret;
 }

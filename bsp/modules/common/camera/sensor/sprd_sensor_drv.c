@@ -279,27 +279,33 @@ static int sprd_sensor_probe(struct i2c_client *client,
 	if (of_device_is_compatible(dev->of_node, "sprd,sensor-main")) {
 		pdata->sensor_id = SPRD_SENSOR_MAIN_ID_E;
 		ret = sprd_sensor_config(dev, pdata);
-		s_sensor_dev_data[SPRD_SENSOR_MAIN_ID_E] = pdata;
+		if (!ret)
+			s_sensor_dev_data[SPRD_SENSOR_MAIN_ID_E] = pdata;
 	} else if (of_device_is_compatible(dev->of_node, "sprd,sensor-sub")) {
 		pdata->sensor_id = SPRD_SENSOR_SUB_ID_E;
 		ret = sprd_sensor_config(dev, pdata);
-		s_sensor_dev_data[SPRD_SENSOR_SUB_ID_E] = pdata;
+		if (!ret)
+			s_sensor_dev_data[SPRD_SENSOR_SUB_ID_E] = pdata;
 	} else if (of_device_is_compatible(dev->of_node, "sprd,sensor-main2")) {
 		pdata->sensor_id = SPRD_SENSOR_MAIN2_ID_E;
 		ret = sprd_sensor_config(dev, pdata);
-		s_sensor_dev_data[SPRD_SENSOR_MAIN2_ID_E] = pdata;
+		if (!ret)
+			s_sensor_dev_data[SPRD_SENSOR_MAIN2_ID_E] = pdata;
 	} else if (of_device_is_compatible(dev->of_node, "sprd,sensor-sub2")) {
 		pdata->sensor_id = SPRD_SENSOR_SUB2_ID_E;
 		ret = sprd_sensor_config(dev, pdata);
-		s_sensor_dev_data[SPRD_SENSOR_SUB2_ID_E] = pdata;
+		if (!ret)
+			s_sensor_dev_data[SPRD_SENSOR_SUB2_ID_E] = pdata;
 	} else if (of_device_is_compatible(dev->of_node, "sprd,sensor-main3")) {
 		pdata->sensor_id = SPRD_SENSOR_MAIN3_ID_E;
 		ret = sprd_sensor_config(dev, pdata);
-		s_sensor_dev_data[SPRD_SENSOR_MAIN3_ID_E] = pdata;
+		if (!ret)
+			s_sensor_dev_data[SPRD_SENSOR_MAIN3_ID_E] = pdata;
 	} else if (of_device_is_compatible(dev->of_node, "sprd,sensor-sub3")) {
 		pdata->sensor_id = SPRD_SENSOR_SUB3_ID_E;
 		ret = sprd_sensor_config(dev, pdata);
-		s_sensor_dev_data[SPRD_SENSOR_SUB3_ID_E] = pdata;
+		if (!ret)
+			s_sensor_dev_data[SPRD_SENSOR_SUB3_ID_E] = pdata;
 	}
 
 	return ret;
@@ -392,11 +398,13 @@ int sprd_sensor_set_voltage(int sensor_id, unsigned int val, int type)
 	mutex_lock(&p_dev->set_voltage_lock);
 	if (p_dev->regulator_supply[type] == NULL) {
 		dev = &p_dev->i2c_info->dev;
-		p_dev->regulator_supply[type] = devm_regulator_get(dev,
+		p_regulator = devm_regulator_get(dev,
 			sprd_sensor_supply_names[type]);
+		if (!IS_ERR_OR_NULL(p_regulator))
+			p_dev->regulator_supply[type] = p_regulator;
 	}
 	p_regulator = p_dev->regulator_supply[type];
-	if (p_regulator == NULL) {
+	if (IS_ERR_OR_NULL(p_regulator)) {
 		pr_debug("regulator %d invalid sensor_id%d\n", type, sensor_id);
 		mutex_unlock(&p_dev->set_voltage_lock);
 		return -EINVAL;
@@ -723,7 +731,7 @@ int sprd_sensor_set_mclk(unsigned int *saved_clk, unsigned int set_mclk,
 
 			clk_parent =
 			of_clk_get_by_name(p_dev->dev_node, clk_src_name);
-			if (!clk_parent) {
+			if (IS_ERR_OR_NULL(clk_parent)) {
 				pr_err("get clk parent error\n");
 				return -EINVAL;
 			}
@@ -764,7 +772,7 @@ int sprd_sensor_set_mclk(unsigned int *saved_clk, unsigned int set_mclk,
 
 			clk_parent =
 			of_clk_get_by_name(p_dev->dev_node, clk_src_name);
-			if (!clk_parent) {
+			if (IS_ERR_OR_NULL(clk_parent)) {
 				pr_err("get clk parent error\n");
 				return -EINVAL;
 			}

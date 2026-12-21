@@ -688,6 +688,11 @@ static long audio_dsp_ioctl(struct file *filp,
 				(void *)audio_mem_vmap(
 					(u32)init->dump_mem_addr,
 					init->usedmem_size, 1);
+			if (!init->dump_mem_addr_v) {
+				pr_err("%s audio_mem_vmap failed for 0x%x\n",
+				       __func__, (u32)init->dump_mem_addr);
+				return -ENOMEM;
+			}
 			memset_io(init->dump_mem_addr_v, 0, init->usedmem_size);
 		}
 		/* used for dumping call info */
@@ -1002,6 +1007,11 @@ static int audio_dsp_probe(struct platform_device *pdev)
 				(void *)audio_mem_vmap(
 					(u32)init->dump_mem_addr,
 					init->usedmem_size, 1);
+			if (!init->dump_mem_addr_v) {
+				pr_err("%s audio_mem_vmap failed for 0x%x\n",
+				       __func__, (u32)init->dump_mem_addr);
+				return -ENOMEM;
+			}
 			memset_io(init->dump_mem_addr_v, 0, init->usedmem_size);
 		}
 		/* used for dumping call info */

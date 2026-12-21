@@ -4138,7 +4138,11 @@ static void cmdevt_report_chan_changed_evt(struct sprd_vif *vif, u8 *data, u16 l
 			/* we will be active on the channel */
 			cfg80211_chandef_create(&chandef, ch,
 						NL80211_CHAN_HT20);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+			wiphy_lock(wiphy);
+			cfg80211_ch_switch_notify(vif->ndev, &chandef, 0, 0);
+			wiphy_unlock(wiphy);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 			cfg80211_ch_switch_notify(vif->ndev, &chandef, 0, 0);
 #else
 			cfg80211_ch_switch_notify(vif->ndev, &chandef);

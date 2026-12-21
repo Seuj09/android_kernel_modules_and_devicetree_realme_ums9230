@@ -27,8 +27,10 @@ void InitPQueue(PQueue pQueue) {
     pQueue->next = NULL;
 }
 PNode *CreateNode(Dvfs_Queue DvfsQ) {
-    PNode *pTmp = kzalloc(sizeof(PNode), 0);
+    PNode *pTmp = kzalloc(sizeof(PNode), GFP_KERNEL);
 
+    if (!pTmp)
+        return NULL;
     pTmp->DvfsQ = DvfsQ;
     pTmp->next = NULL;
     return pTmp;

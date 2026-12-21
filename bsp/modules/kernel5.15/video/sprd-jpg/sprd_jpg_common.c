@@ -658,13 +658,15 @@ int jpg_clk_enable(struct jpg_dev_t *hw_dev)
 		goto clk_disable_6;
 	}
 
-	ret = clk_set_parent(hw_dev->jpg_clk,
-			hw_dev->jpg_parent_clk);
-	if (ret) {
-		dev_err(hw_dev->jpg_dev,
-			"clock[%s]: clk_set_parent() failed!",
-			"clk_jpg");
-		goto clk_disable_6;
+	if (hw_dev->jpg_parent_clk) {
+		ret = clk_set_parent(hw_dev->jpg_clk,
+				hw_dev->jpg_parent_clk);
+		if (ret) {
+			dev_err(hw_dev->jpg_dev,
+				"clock[%s]: clk_set_parent() failed!",
+				"clk_jpg");
+			goto clk_disable_6;
+		}
 	}
 
 	ret = clk_prepare_enable(hw_dev->jpg_clk);

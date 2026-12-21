@@ -111,7 +111,8 @@ static int camhw_get_dcam_dts_clk(void *handle, void *arg)
 		pr_err("fail to read clk, dcam_clk_parent\n");
 		ret = 1;
 	}
-	soc_dcam->clk_default = clk_get_parent(soc_dcam->clk);
+	if (!IS_ERR_OR_NULL(soc_dcam->clk))
+		soc_dcam->clk_default = clk_get_parent(soc_dcam->clk);
 
 	return ret;
 }

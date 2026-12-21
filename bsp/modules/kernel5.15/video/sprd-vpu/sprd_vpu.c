@@ -693,6 +693,14 @@ static int vpu_probe(struct platform_device *pdev)
 		}
 	}
 
+	sema_init(&vpu_core->vpu_mutex, 1);
+	mutex_init(&vpu_core->map_lock);
+	vpu_core->vpu_wakelock = wakeup_source_create(vpu_core->p_data->name);
+	wakeup_source_add(vpu_core->vpu_wakelock);
+	init_waitqueue_head(&vpu_core->wait_queue_work);
+	vpu_core->condition_work = 0;
+	INIT_LIST_HEAD(&vpu_core->map_list);
+
 	vpu_core->mdev.minor  = MISC_DYNAMIC_MINOR;
 	vpu_core->mdev.name   = vpu_core->p_data->name;
 	vpu_core->mdev.fops   = &vpu_fops;
@@ -719,14 +727,6 @@ static int vpu_probe(struct platform_device *pdev)
 		return ret;
 	}
 
-	sema_init(&vpu_core->vpu_mutex, 1);
-	mutex_init(&vpu_core->map_lock);
-	vpu_core->vpu_wakelock = wakeup_source_create(vpu_core->p_data->name);
-	wakeup_source_add(vpu_core->vpu_wakelock);
-	init_waitqueue_head(&vpu_core->wait_queue_work);
-	vpu_core->condition_work = 0;
-	INIT_LIST_HEAD(&vpu_core->map_list);
-
 	pm_runtime_set_active(dev);
 	pm_runtime_enable(dev);
 
@@ -740,7 +740,6 @@ static int vpu_remove(struct platform_device *pdev)
 	struct vpu_platform_data *data = platform_get_drvdata(pdev);
 
 	misc_deregister(&data->mdev);
-	free_irq(data->irq, data);
 
 	return 0;
 }

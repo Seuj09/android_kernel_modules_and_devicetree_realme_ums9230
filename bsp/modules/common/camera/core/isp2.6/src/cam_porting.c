@@ -43,8 +43,13 @@ int cam_buf_map_kernel(struct camera_buf *buf_info, int i)
 {
 	int ret = 0;
 
-	ret = sprd_dmabuf_map_kernel(buf_info->dmabuf_p[i], &buf_info->map);
-	buf_info->addr_k[i] = (unsigned long)buf_info->map.vaddr;
+	if (i < 0 || i >= 3)
+		return -EINVAL;
+	memset(&buf_info->map[i], 0, sizeof(buf_info->map[i]));
+	buf_info->addr_k[i] = 0;
+	ret = sprd_dmabuf_map_kernel(buf_info->dmabuf_p[i], &buf_info->map[i]);
+	if (!ret)
+		buf_info->addr_k[i] = (unsigned long)buf_info->map[i].vaddr;
 
 	return ret;
 }
@@ -53,7 +58,9 @@ int cam_buf_unmap_kernel(struct camera_buf *buf_info, int i)
 {
 	int ret = 0;
 
-	ret = sprd_dmabuf_unmap_kernel(buf_info->dmabuf_p[i], &buf_info->map);
+	if (i < 0 || i >= 3)
+		return -EINVAL;
+	ret = sprd_dmabuf_unmap_kernel(buf_info->dmabuf_p[i], &buf_info->map[i]);
 	return ret;
 }
 
@@ -77,6 +84,8 @@ int cam_buffer_alloc(struct camera_buf *buf_info,
 	}
 
 	dmaheap = dma_heap_find(heap_name);
+	if (!dmaheap && !strcmp(heap_name, "carveout_mm"))
+		dmaheap = dma_heap_find("uncached_carveout_mm");
 	if (dmaheap == NULL) {
 		pr_err("fail to get dmaheap\n");
 		ret = -ENOMEM;

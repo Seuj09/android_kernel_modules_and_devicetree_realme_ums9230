@@ -816,6 +816,12 @@ static int gnss_common_ctl_probe(struct platform_device *pdev)
 	const struct of_device_id *of_id;
 	struct wcn_match_data *ptr_match_config = get_wcn_match_config();
 
+	if (!ptr_match_config) {
+		dev_info(&pdev->dev, "%s wcn not ready, deferring probe\n",
+			 __func__);
+		return -EPROBE_DEFER;
+	}
+
 	dev_info(&pdev->dev, "%s V3.2 entry\n", __func__);
 	gnss_common_ctl_dev.dev = &pdev->dev;
 	gnss_common_ctl_dev.gnss_status = GNSS_STATUS_POWEROFF;

@@ -44,6 +44,7 @@ struct smem_map {
 	const void *mem;
 	void *mem_real;
 	unsigned int count;
+	bool is_iomem;
 };
 
 struct smem_map_list {
@@ -393,6 +394,10 @@ void *audio_mem_vmap(phys_addr_t start, size_t size, int writecombine)
 	unsigned long flags;
 	struct smem_map *map;
 	struct smem_map_list *smem = &mem_mp;
+	bool all_ram = true;
+
+	if (!size)
+		return NULL;
 
 	map = kzalloc(sizeof(*map), GFP_KERNEL);
 	if (!map)
@@ -401,27 +406,54 @@ void *audio_mem_vmap(phys_addr_t start, size_t size, int writecombine)
 	page_start = start - offset_in_page(start);
 	page_count = DIV_ROUND_UP(size + offset_in_page(start), PAGE_SIZE);
 
-	if (!writecombine)
-		prot = pgprot_noncached(PAGE_KERNEL);
-	else
-		prot = pgprot_writecombine(PAGE_KERNEL);
-
-	pages = kmalloc_array(page_count, sizeof(struct page *), GFP_KERNEL);
-	if (!pages) {
-		kfree(map);
-		return NULL;
-	}
-
 	for (i = 0; i < page_count; i++) {
 		addr = page_start + i * PAGE_SIZE;
-		pages[i] = pfn_to_page(addr >> PAGE_SHIFT);
+		if (!pfn_valid(addr >> PAGE_SHIFT)) {
+			all_ram = false;
+			break;
+		}
 	}
+
+	if (!all_ram) {
+		if (writecombine)
+			vaddr = (void __force *)ioremap_wc(page_start,
+							   page_count * PAGE_SIZE);
+		else
+			vaddr = (void __force *)ioremap(page_start,
+							page_count * PAGE_SIZE);
+		if (!vaddr) {
+			kfree(map);
+			return NULL;
+		}
+		map->is_iomem = true;
+	} else {
+		if (!writecombine)
+			prot = pgprot_noncached(PAGE_KERNEL);
+		else
+			prot = pgprot_writecombine(PAGE_KERNEL);
+
+		pages = kmalloc_array(page_count, sizeof(struct page *), GFP_KERNEL);
+		if (!pages) {
+			kfree(map);
+			return NULL;
+		}
+
+		for (i = 0; i < page_count; i++) {
+			addr = page_start + i * PAGE_SIZE;
+			pages[i] = pfn_to_page(addr >> PAGE_SHIFT);
+		}
 #ifdef CONFIG_X86
-	audio_mem_set_page_type(pages[0], page_count, writecombine ?
-				AUDIO_PG_WC : AUDIO_PG_UC);
+		audio_mem_set_page_type(pages[0], page_count, writecombine ?
+					AUDIO_PG_WC : AUDIO_PG_UC);
 #endif
-	vaddr = vmap(pages, page_count, VM_MAP, prot);
-	kfree(pages);
+		vaddr = vmap(pages, page_count, VM_MAP, prot);
+		kfree(pages);
+		if (!vaddr) {
+			kfree(map);
+			return NULL;
+		}
+		map->is_iomem = false;
+	}
 
 	map->count = page_count;
 	map->mem = vaddr;
@@ -450,7 +482,10 @@ void audio_mem_unmap(const void *mem)
 			if (map->mem_real == mem) {
 				list_del(&map->map_list);
 				spin_unlock_irqrestore(&smem->lock, flags);
-				vunmap(map->mem);
+				if (map->is_iomem)
+					iounmap((void __iomem *)map->mem);
+				else
+					vunmap(map->mem);
 				kfree(map);
 				return;
 			}

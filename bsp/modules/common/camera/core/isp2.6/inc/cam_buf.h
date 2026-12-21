@@ -61,9 +61,9 @@ struct camera_buf {
 	struct dma_buf_attachment *attachment[3][CAM_IOMMUDEV_MAX];
 	struct sg_table *table[3][CAM_IOMMUDEV_MAX];
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
-	struct iosys_map map;
+	struct iosys_map map[3];
 #elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-	struct dma_buf_map map;/* for k515 dambuf */
+	struct dma_buf_map map[3];/* for k515 dambuf */
 #endif
 };
 

@@ -882,55 +882,63 @@ static int wcn_parse_dt(struct platform_device *pdev,
 			i, wcn_dev->ctrl_shutdown_type[i]);
 	/* get vddwcn */
 	if (!wcn_devm->vddwcn) {
-		wcn_devm->vddwcn = devm_regulator_get(&pdev->dev,
-							 "vddwcn");
-		if (IS_ERR(wcn_devm->vddwcn)) {
-			WCN_ERR("Get regulator of vddwcn error!\n");
-			return -EINVAL;
+		struct regulator *reg = devm_regulator_get(&pdev->dev,
+							   "vddwcn");
+		if (IS_ERR(reg)) {
+			WCN_ERR("Get regulator of vddwcn error (%ld)!\n",
+				PTR_ERR(reg));
+			return PTR_ERR(reg);
 		}
+		wcn_devm->vddwcn = reg;
 		WCN_INFO("Get regulator of vddwcn\n");
 	}
 
 	/* get dcxo1v8 */
 	if (wcn_dev->need_dcxo1v8 && !wcn_devm->dcxo1v8) {
-		wcn_devm->dcxo1v8 =
-			devm_regulator_get(&pdev->dev, "dcxo1v8");
-		if (IS_ERR(wcn_devm->dcxo1v8)) {
-			WCN_ERR("Get regulator of dcxo1v8 error!\n");
-			return -EINVAL;
+		struct regulator *reg = devm_regulator_get(&pdev->dev,
+							   "dcxo1v8");
+		if (IS_ERR(reg)) {
+			WCN_ERR("Get regulator of dcxo1v8 error (%ld)!\n",
+				PTR_ERR(reg));
+			return PTR_ERR(reg);
 		}
+		wcn_devm->dcxo1v8 = reg;
 		WCN_INFO("Get regulator of dcxo1v8\n");
 	}
 
 	/* get vddwifipa: only MARLIN has it */
 	if (strcmp(wcn_dev->name, WCN_MARLIN_DEV_NAME) == 0) {
-		wcn_dev->vddwifipa = devm_regulator_get(&pdev->dev,
-							"vddwifipa");
-		if (IS_ERR(wcn_dev->vddwifipa)) {
-			WCN_ERR("Get regulator of vddwifipa error!\n");
-			return -EINVAL;
+		struct regulator *reg = devm_regulator_get(&pdev->dev,
+							   "vddwifipa");
+		if (IS_ERR(reg)) {
+			WCN_ERR("Get regulator of vddwifipa error (%ld)!\n",
+				PTR_ERR(reg));
+			return PTR_ERR(reg);
 		}
+		wcn_dev->vddwifipa = reg;
 		WCN_INFO("Get regulator of vddwifipa\n");
 	}
 	if (wcn_dev->need_gpio) {
 		if (!wcn_devm->merlion_chip_en) {
-			wcn_devm->merlion_chip_en =
-				gpiod_get(&pdev->dev,
+			struct gpio_desc *gd = devm_gpiod_get(&pdev->dev,
 					"merlion-chip-en", GPIOD_OUT_LOW);
-			if (IS_ERR(wcn_devm->merlion_chip_en)) {
-				WCN_ERR("get gpio merlion chip en error!\n");
-				return -EINVAL;
+			if (IS_ERR(gd)) {
+				WCN_ERR("get gpio merlion chip en error (%ld)!\n",
+					PTR_ERR(gd));
+				return PTR_ERR(gd);
 			}
+			wcn_devm->merlion_chip_en = gd;
 			WCN_INFO("get merlion chip gpio\n");
 		}
 		if (!wcn_devm->merlion_reset) {
-			wcn_devm->merlion_reset =
-				gpiod_get(&pdev->dev,
+			struct gpio_desc *gd = devm_gpiod_get(&pdev->dev,
 				"merlion-rst", GPIOD_OUT_LOW);
-			if (IS_ERR(wcn_devm->merlion_reset)) {
-				WCN_ERR("get gpio merlion rst error!\n");
-				return -EINVAL;
+			if (IS_ERR(gd)) {
+				WCN_ERR("get gpio merlion rst error (%ld)!\n",
+					PTR_ERR(gd));
+				return PTR_ERR(gd);
 			}
+			wcn_devm->merlion_reset = gd;
 			WCN_INFO("get merlion rst gpio\n");
 		}
 		if (!wcn_devm->clk_26m_type_sel) {
