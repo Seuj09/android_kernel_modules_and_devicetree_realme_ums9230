@@ -34,6 +34,7 @@
 #include <linux/of.h>
 #include <linux/regulator/consumer.h>
 #include <uapi/linux/sched/types.h>
+#include <linux/pulsecore.h>
 #include "omnivision_tcm_core.h"
 #include "touch.h"
 
@@ -239,6 +240,116 @@ void switch_usb_state(int usb_state);
 void switch_headset_state(int headset_state);
 
 //static struct ovt_tcm_host_dynamic_setting g_ovt_host_dynamic_set_value[256];
+
+#ifdef CONFIG_PULSECORE
+/* Game-mode values per setting; -1 leaves it unchanged. */
+static int darlink_no_doze = 1;
+static int darlink_grip = -1;
+static int darlink_freq = -1;
+module_param(darlink_no_doze, int, 0644);
+module_param(darlink_grip, int, 0644);
+module_param(darlink_freq, int, 0644);
+
+static unsigned short ovt_dl_saved[3];
+static unsigned int ovt_dl_mask;	/* settings changed by game mode */
+static bool ovt_dl_on;
+
+static bool ovt_dl_ready(struct ovt_tcm_hcd *tcm_hcd)
+{
+	return tcm_hcd && !tcm_hcd->ovt_tcm_driver_removing &&
+	       !IS_NOT_FW_MODE(tcm_hcd->id_info.mode) &&
+	       !tcm_hcd->in_suspend &&
+	       !atomic_read(&tcm_hcd->host_downloading);
+}
+
+static int ovt_dl_set_game(bool on)
+{
+	static const enum dynamic_config_id id[] = {
+		DC_NO_DOZE, DC_GRIP_SUPPRESSION_ENABLED, DC_SENSING_FREQ,
+	};
+	const int want[] = { darlink_no_doze, darlink_grip, darlink_freq };
+	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
+	int i, ret = 0, err;
+
+	if (!ovt_dl_ready(tcm_hcd))
+		return -EAGAIN;
+
+	mutex_lock(&tcm_hcd->extif_mutex);
+	if (on == ovt_dl_on)
+		goto unlock;
+
+	for (i = 0; i < ARRAY_SIZE(id); i++) {
+		if (on) {
+			if (want[i] < 0)
+				continue;
+			err = tcm_hcd->get_dynamic_config(tcm_hcd, id[i],
+							  &ovt_dl_saved[i]);
+			if (!err)
+				err = tcm_hcd->set_dynamic_config(tcm_hcd,
+								  id[i], want[i]);
+			if (!err)
+				ovt_dl_mask |= BIT(i);
+		} else {
+			if (!(ovt_dl_mask & BIT(i)))
+				continue;
+			err = tcm_hcd->set_dynamic_config(tcm_hcd, id[i],
+							  ovt_dl_saved[i]);
+			if (!err)
+				ovt_dl_mask &= ~BIT(i);
+		}
+		if (err)
+			ret = err;
+	}
+	ovt_dl_on = on || ovt_dl_mask;
+unlock:
+	mutex_unlock(&tcm_hcd->extif_mutex);
+	return ret;
+}
+
+static int ovt_dl_set_dt2w(bool on)
+{
+	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
+
+	if (!ovt_dl_ready(tcm_hcd))
+		return -EAGAIN;
+
+	mutex_lock(&tcm_hcd->extif_mutex);
+	tcm_hcd->wakeup_gesture_enabled = on;
+	mutex_unlock(&tcm_hcd->extif_mutex);
+	return 0;
+}
+
+static int ovt_dl_set_glove(bool on)
+{
+	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
+	int ret;
+
+	if (!ovt_dl_ready(tcm_hcd))
+		return -EAGAIN;
+
+	mutex_lock(&tcm_hcd->extif_mutex);
+	ret = tcm_hcd->set_dynamic_config(tcm_hcd, DC_ENABLE_GLOVE, on);
+	mutex_unlock(&tcm_hcd->extif_mutex);
+	return ret;
+}
+
+static const struct pulsecore_touch_ops ovt_dl_ops = {
+	.set_game_mode = ovt_dl_set_game,
+	.set_dt2w = ovt_dl_set_dt2w,
+	.set_glove_mode = ovt_dl_set_glove,
+};
+
+/* The IC reloads its defaults on resume, so forget what was applied. */
+static void ovt_dl_resumed(void)
+{
+	ovt_dl_on = false;
+	ovt_dl_mask = 0;
+	pulsecore_darlink_kick();
+}
+#else
+static inline int ovt_dl_set_game(bool on) { return 0; }
+static inline void ovt_dl_resumed(void) { }
+#endif
 
 int ovt_tcm_set_dynamic_config_host_interface_v1(unsigned char id, unsigned short value)
 {
@@ -3683,6 +3794,7 @@ mod_resume:
 
 exit:
 	tcm_hcd->in_suspend = false;
+	ovt_dl_resumed();
 
 	return retval;
 #endif
@@ -3784,6 +3896,7 @@ mod_resume:
 
 exit:
 	tcm_hcd->in_suspend = false;
+	ovt_dl_resumed();
 
 	LOGN(tcm_hcd->pdev->dev.parent,"speed up resume end\n");
 	return;
@@ -3796,6 +3909,9 @@ static int ovt_tcm_suspend(struct device *dev)
 
 	if (tcm_hcd->in_suspend || tcm_hcd->ovt_tcm_driver_removing)
 		return 0;
+
+	/* leave game mode while the IC still accepts commands */
+	ovt_dl_set_game(false);
 
 	touch_suspend(tcm_hcd);
 
@@ -3830,6 +3946,9 @@ static int ovt_tcm_early_suspend(struct device *dev)
 
 	if (tcm_hcd->in_suspend  || tcm_hcd->ovt_tcm_driver_removing)
 		return 0;
+
+	/* leave game mode while the IC still accepts commands */
+	ovt_dl_set_game(false);
 
 #ifdef WATCHDOG_SW
 	tcm_hcd->update_watchdog(tcm_hcd, false);
@@ -3942,6 +4061,9 @@ static int ovt_tcm_early_suspend(struct device *dev)
 
 	if (tcm_hcd->in_suspend  || tcm_hcd->ovt_tcm_driver_removing)
 		return 0;
+
+	/* leave game mode while the IC still accepts commands */
+	ovt_dl_set_game(false);
 
 #ifdef WATCHDOG_SW
 	tcm_hcd->update_watchdog(tcm_hcd, false);
@@ -4480,6 +4602,10 @@ prepare_modules:
 	tp_interface.headset_switch_status = switch_headset_state;
 	tp_interface.tp_type = TD4160;
 	LOGN(&pdev->dev, "omnivision tptd4160 ovt_tcm_probe end.\n");
+#ifdef CONFIG_PULSECORE
+	if (pulsecore_register_touch_ops(&ovt_dl_ops))
+		dev_warn(&pdev->dev, "Dar-Link registration failed\n");
+#endif
 	return 0;
 
 err_enable_irq:
@@ -4567,6 +4693,10 @@ static void ovt_tcm_remove(struct platform_device *pdev)
 	struct ovt_tcm_module_handler *tmp_handler;
 	struct ovt_tcm_hcd *tcm_hcd = platform_get_drvdata(pdev);
 	const struct ovt_tcm_board_data *bdata = tcm_hcd->hw_if->bdata;
+
+#ifdef CONFIG_PULSECORE
+	pulsecore_unregister_touch_ops(&ovt_dl_ops);
+#endif
 
 #if (defined CONFIG_DRM && defined REPORT_NOTIFIER)
 	struct drm_panel *active_panel = tcm_get_panel();
