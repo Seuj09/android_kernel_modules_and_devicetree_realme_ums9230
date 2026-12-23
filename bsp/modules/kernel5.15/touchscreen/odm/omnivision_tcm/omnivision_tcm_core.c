@@ -271,10 +271,14 @@ static int ovt_dl_set_game(bool on)
 	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
 	int i, ret = 0, err;
 
-	if (!ovt_dl_ready(tcm_hcd))
+	if (!tcm_hcd)
 		return -EAGAIN;
 
 	mutex_lock(&tcm_hcd->extif_mutex);
+	if (!ovt_dl_ready(tcm_hcd)) {
+		ret = -EAGAIN;
+		goto unlock;
+	}
 	if (on == ovt_dl_on)
 		goto unlock;
 
@@ -310,10 +314,14 @@ static int ovt_dl_set_dt2w(bool on)
 {
 	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
 
-	if (!ovt_dl_ready(tcm_hcd))
+	if (!tcm_hcd)
 		return -EAGAIN;
 
 	mutex_lock(&tcm_hcd->extif_mutex);
+	if (!ovt_dl_ready(tcm_hcd)) {
+		mutex_unlock(&tcm_hcd->extif_mutex);
+		return -EAGAIN;
+	}
 	tcm_hcd->wakeup_gesture_enabled = on;
 	mutex_unlock(&tcm_hcd->extif_mutex);
 	return 0;
@@ -324,10 +332,14 @@ static int ovt_dl_set_glove(bool on)
 	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
 	int ret;
 
-	if (!ovt_dl_ready(tcm_hcd))
+	if (!tcm_hcd)
 		return -EAGAIN;
 
 	mutex_lock(&tcm_hcd->extif_mutex);
+	if (!ovt_dl_ready(tcm_hcd)) {
+		mutex_unlock(&tcm_hcd->extif_mutex);
+		return -EAGAIN;
+	}
 	ret = tcm_hcd->set_dynamic_config(tcm_hcd, DC_ENABLE_GLOVE, on);
 	mutex_unlock(&tcm_hcd->extif_mutex);
 	return ret;
@@ -342,8 +354,17 @@ static const struct pulsecore_touch_ops ovt_dl_ops = {
 /* The IC reloads its defaults on resume, so forget what was applied. */
 static void ovt_dl_resumed(void)
 {
-	ovt_dl_on = false;
-	ovt_dl_mask = 0;
+	struct ovt_tcm_hcd *tcm_hcd = g_tcm_hcd;
+
+	if (tcm_hcd) {
+		mutex_lock(&tcm_hcd->extif_mutex);
+		ovt_dl_on = false;
+		ovt_dl_mask = 0;
+		mutex_unlock(&tcm_hcd->extif_mutex);
+	} else {
+		ovt_dl_on = false;
+		ovt_dl_mask = 0;
+	}
 	pulsecore_darlink_kick();
 }
 #else
