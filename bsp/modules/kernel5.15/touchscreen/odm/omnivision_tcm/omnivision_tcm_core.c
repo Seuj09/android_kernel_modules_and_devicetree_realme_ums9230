@@ -4309,6 +4309,43 @@ static int ovt_tcm_sensor_detection(struct ovt_tcm_hcd *tcm_hcd)
 	return 0;
 }
 
+#ifdef CONFIG_PULSECORE
+/*
+ * 6.x has no drm_panel notifier: follow PulseCore's screen state instead.
+ * "On" can arrive at vblank enable, before the panel is up, so delay resume.
+ */
+#define OVT_RESUME_DELAY_MS 300
+
+static void ovt_screen_workfn(struct work_struct *work)
+{
+	struct ovt_tcm_hcd *tcm = g_tcm_hcd;
+
+	if (!tcm || tcm->ovt_tcm_driver_removing)
+		return;
+	if (pulsecore_screen_is_on()) {
+		if (tcm->in_suspend)
+			ovt_tcm_resume(&tcm->pdev->dev);
+	} else {
+		if (!tcm->in_suspend) {
+			ovt_tcm_suspend(&tcm->pdev->dev);
+		}
+	}
+}
+static DECLARE_DELAYED_WORK(ovt_screen_work, ovt_screen_workfn);
+
+/* atomic context: only schedule */
+static int ovt_screen_event(struct notifier_block *nb, unsigned long on,
+			      void *data)
+{
+	mod_delayed_work(system_wq, &ovt_screen_work,
+			 on ? msecs_to_jiffies(OVT_RESUME_DELAY_MS) : 0);
+	return NOTIFY_OK;
+}
+static struct notifier_block ovt_screen_nb = {
+	.notifier_call = ovt_screen_event,
+};
+#endif
+
 static int ovt_tcm_probe(struct platform_device *pdev)
 {
 	int retval;
@@ -4603,6 +4640,8 @@ prepare_modules:
 	tp_interface.tp_type = TD4160;
 	LOGN(&pdev->dev, "omnivision tptd4160 ovt_tcm_probe end.\n");
 #ifdef CONFIG_PULSECORE
+	if (pulsecore_register_screen_notifier(&ovt_screen_nb))
+		dev_warn(&pdev->dev, "screen notifier registration failed\n");
 	if (pulsecore_register_touch_ops(&ovt_dl_ops))
 		dev_warn(&pdev->dev, "Dar-Link registration failed\n");
 #endif
@@ -4695,6 +4734,8 @@ static void ovt_tcm_remove(struct platform_device *pdev)
 	const struct ovt_tcm_board_data *bdata = tcm_hcd->hw_if->bdata;
 
 #ifdef CONFIG_PULSECORE
+	pulsecore_unregister_screen_notifier(&ovt_screen_nb);
+	cancel_delayed_work_sync(&ovt_screen_work);
 	pulsecore_unregister_touch_ops(&ovt_dl_ops);
 #endif
 

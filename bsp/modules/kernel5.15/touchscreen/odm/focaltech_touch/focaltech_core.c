@@ -49,6 +49,7 @@
 #include <linux/notifier.h>
 #include <linux/fb.h>
 #endif //CONFIG_DRM
+#include <linux/pulsecore.h>
 #include "focaltech_core.h"
 
 /*****************************************************************************
@@ -2032,6 +2033,42 @@ static int fts_notifier_callback_exit(struct fts_ts_data *ts_data)
 }*/
 
 
+#ifdef CONFIG_PULSECORE
+/*
+ * 6.x has no drm_panel notifier: follow PulseCore's screen state instead.
+ * "On" can arrive at vblank enable, before the panel is up, so delay resume.
+ */
+#define FTS_RESUME_DELAY_MS 300
+
+static void fts_screen_workfn(struct work_struct *work)
+{
+	struct fts_ts_data *ts = fts_data;
+
+	if (!ts)
+		return;
+	if (pulsecore_screen_is_on()) {
+		if (ts->suspended)
+			fts_ts_resume(ts->dev);
+	} else {
+		if (!ts->suspended)
+			fts_ts_suspend(ts->dev);
+	}
+}
+static DECLARE_DELAYED_WORK(fts_screen_work, fts_screen_workfn);
+
+/* atomic context: only schedule */
+static int fts_screen_event(struct notifier_block *nb, unsigned long on,
+			      void *data)
+{
+	mod_delayed_work(system_wq, &fts_screen_work,
+			 on ? msecs_to_jiffies(FTS_RESUME_DELAY_MS) : 0);
+	return NOTIFY_OK;
+}
+static struct notifier_block fts_screen_nb = {
+	.notifier_call = fts_screen_event,
+};
+#endif
+
 int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 {
     int ret = 0;
@@ -2169,6 +2206,10 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
     //}
 
     FTS_FUNC_EXIT();
+#ifdef CONFIG_PULSECORE
+    if (pulsecore_register_screen_notifier(&fts_screen_nb))
+        FTS_ERROR("screen notifier registration failed");
+#endif
     return 0;
 
 err_irq_req:
@@ -2201,6 +2242,10 @@ err_bus_init:
 int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 {
     FTS_FUNC_ENTER();
+#ifdef CONFIG_PULSECORE
+    pulsecore_unregister_screen_notifier(&fts_screen_nb);
+    cancel_delayed_work_sync(&fts_screen_work);
+#endif
     cancel_work_sync(&fts_data->resume_work);
     fts_point_report_check_exit(ts_data);
     fts_release_apk_debug_channel(ts_data);
