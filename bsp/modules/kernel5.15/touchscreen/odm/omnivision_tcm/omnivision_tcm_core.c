@@ -244,8 +244,8 @@ void switch_headset_state(int headset_state);
 #ifdef CONFIG_PULSECORE
 /* Game-mode values per setting; -1 leaves it unchanged. */
 static int darlink_no_doze = 1;
-static int darlink_grip = -1;
-static int darlink_freq = -1;
+static int darlink_grip = 0;	/* suppression off while gaming */
+static int darlink_freq = 1;	/* frequency switch on while gaming */
 module_param(darlink_no_doze, int, 0644);
 module_param(darlink_grip, int, 0644);
 module_param(darlink_freq, int, 0644);
