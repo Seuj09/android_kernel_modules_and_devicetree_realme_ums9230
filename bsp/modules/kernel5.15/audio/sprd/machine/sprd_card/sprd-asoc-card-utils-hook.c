@@ -121,16 +121,16 @@ static void hook_gpio_pulse_control(unsigned int gpio, unsigned int mode)
 	unsigned long flags;
 
 	spin_lock_irqsave(lock, flags);
-	/* X6525_AUDIO_MAX_VOL: stock Transsion 10 us 1-wire pulse timing + clean LOW->HIGH start */
+	/* X6525_AUDIO_MAX_VOL: 2 us 1-wire pulse timing (within 0.75-10 us PA window) + clean LOW->HIGH start */
 	if (gpio_get_value(gpio) == EN_LEVEL) {
 		gpio_set_value(gpio, !EN_LEVEL);
 		udelay(500);
 	}
 	for (i = 1; i < mode; i++) {
 		gpio_set_value(gpio, EN_LEVEL);
-		udelay(10);
+		udelay(2);
 		gpio_set_value(gpio, !EN_LEVEL);
-		udelay(10);
+		udelay(2);
 	}
 
 	gpio_set_value(gpio, EN_LEVEL);
