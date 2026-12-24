@@ -120,21 +120,34 @@ static void hook_gpio_pulse_control(unsigned int gpio, unsigned int mode)
 	spinlock_t *lock = &hook_spk_priv.lock;
 	unsigned long flags;
 
+	/*
+	 * Stock X6525 5.4 FourSemi FS1512N 1-wire protocol
+	 * (disassembled from stock snd-soc-sprd-card.ko hook_gpio_pulse_control_FS1512N):
+	 *   1. Shutdown reset: LOW >= 5000 us
+	 *   2. FS1512N wake-up pulse: HIGH 300 us, LOW 10 us
+	 *   3. (mode - 1) mode pulses: HIGH 10 us, LOW 10 us
+	 *   4. Final latch HIGH + 300 us settle
+	 */
+	gpio_direction_output(gpio, !EN_LEVEL);
+	usleep_range(5000, 5500);
+
 	spin_lock_irqsave(lock, flags);
-	/* X6525_AUDIO_MAX_VOL: 2 us 1-wire pulse timing (within 0.75-10 us PA window) + clean LOW->HIGH start */
-	if (gpio_get_value(gpio) == EN_LEVEL) {
-		gpio_set_value(gpio, !EN_LEVEL);
-		udelay(500);
-	}
+	gpio_set_value(gpio, EN_LEVEL);
+	udelay(300);
+	gpio_set_value(gpio, !EN_LEVEL);
+	udelay(10);
+
 	for (i = 1; i < mode; i++) {
 		gpio_set_value(gpio, EN_LEVEL);
-		udelay(2);
+		udelay(10);
 		gpio_set_value(gpio, !EN_LEVEL);
-		udelay(2);
+		udelay(10);
 	}
 
 	gpio_set_value(gpio, EN_LEVEL);
 	spin_unlock_irqrestore(lock, flags);
+
+	udelay(300);
 }
 
 static int hook_general_spk(int id, int on)
