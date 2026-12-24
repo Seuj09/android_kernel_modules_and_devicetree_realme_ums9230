@@ -245,7 +245,7 @@ void switch_headset_state(int headset_state);
 /* Game-mode values per setting; -1 leaves it unchanged. */
 static int darlink_no_doze = 1;
 static int darlink_grip = 0;	/* suppression off while gaming */
-static int darlink_freq = 1;	/* frequency switch on while gaming */
+static int darlink_freq = -1;	/* DC_SENSING_FREQ unsupported on X6525 TD4160 fw; opt-in via param */
 module_param(darlink_no_doze, int, 0644);
 module_param(darlink_grip, int, 0644);
 module_param(darlink_freq, int, 0644);
