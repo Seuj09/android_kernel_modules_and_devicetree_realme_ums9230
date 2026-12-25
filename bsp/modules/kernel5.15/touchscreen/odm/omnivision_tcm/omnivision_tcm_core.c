@@ -304,7 +304,7 @@ static int ovt_dl_set_game(bool on)
 		if (err)
 			ret = err;
 	}
-	ovt_dl_on = on || ovt_dl_mask;
+	ovt_dl_on = (ovt_dl_mask != 0);
 unlock:
 	mutex_unlock(&tcm_hcd->extif_mutex);
 	return ret;
@@ -3928,11 +3928,19 @@ static int ovt_tcm_suspend(struct device *dev)
 	struct ovt_tcm_module_handler *mod_handler;
 	struct ovt_tcm_hcd *tcm_hcd = dev_get_drvdata(dev);
 
+#if SPEED_UP_RESUME
+	if (tcm_hcd->speed_up_resume_workqueue)
+		flush_work(&tcm_hcd->speed_up_work);
+#endif
 	if (tcm_hcd->in_suspend || tcm_hcd->ovt_tcm_driver_removing)
 		return 0;
 
 	/* leave game mode while the IC still accepts commands */
 	ovt_dl_set_game(false);
+
+	mutex_lock(&tcm_hcd->extif_mutex);
+	tcm_hcd->in_suspend = true;
+	mutex_unlock(&tcm_hcd->extif_mutex);
 
 	touch_suspend(tcm_hcd);
 
@@ -3951,8 +3959,6 @@ static int ovt_tcm_suspend(struct device *dev)
 
 	if (!tcm_hcd->wakeup_gesture_enabled)
 		tcm_hcd->enable_irq(tcm_hcd, false, true);
-
-	tcm_hcd->in_suspend = true;
 
 	return 0;
 }
@@ -4347,9 +4353,7 @@ static void ovt_screen_workfn(struct work_struct *work)
 		if (tcm->in_suspend)
 			ovt_tcm_resume(&tcm->pdev->dev);
 	} else {
-		if (!tcm->in_suspend) {
-			ovt_tcm_suspend(&tcm->pdev->dev);
-		}
+		ovt_tcm_suspend(&tcm->pdev->dev);
 	}
 }
 static DECLARE_DELAYED_WORK(ovt_screen_work, ovt_screen_workfn);
@@ -4669,6 +4673,13 @@ prepare_modules:
 	return 0;
 
 err_enable_irq:
+#if SPEED_UP_RESUME
+	if (tcm_hcd->speed_up_resume_workqueue) {
+		cancel_work_sync(&tcm_hcd->speed_up_work);
+		destroy_workqueue(tcm_hcd->speed_up_resume_workqueue);
+		tcm_hcd->speed_up_resume_workqueue = NULL;
+	}
+#endif
 	cancel_delayed_work_sync(&tcm_hcd->polling_work);
 	flush_workqueue(tcm_hcd->polling_workqueue);
 	destroy_workqueue(tcm_hcd->polling_workqueue);
@@ -4742,6 +4753,7 @@ err_alloc_mem:
 	RELEASE_BUFFER(tcm_hcd->out);
 	RELEASE_BUFFER(tcm_hcd->in);
 
+	g_tcm_hcd = NULL;
 	kfree(tcm_hcd);
 	return retval;
 }
@@ -4767,6 +4779,14 @@ static void ovt_tcm_remove(struct platform_device *pdev)
 
 	printk("ovt_tcm_remove enter\n");
 	tcm_hcd->ovt_tcm_driver_removing = 1;
+
+#if SPEED_UP_RESUME
+	if (tcm_hcd->speed_up_resume_workqueue) {
+		cancel_work_sync(&tcm_hcd->speed_up_work);
+		destroy_workqueue(tcm_hcd->speed_up_resume_workqueue);
+		tcm_hcd->speed_up_resume_workqueue = NULL;
+	}
+#endif
 
 	cancel_work_sync(&tcm_hcd->helper.work);
 	flush_workqueue(tcm_hcd->helper.workqueue);
@@ -4858,6 +4878,7 @@ static void ovt_tcm_remove(struct platform_device *pdev)
 	RELEASE_BUFFER(tcm_hcd->out);
 	RELEASE_BUFFER(tcm_hcd->in);
 
+	g_tcm_hcd = NULL;
 	kfree(tcm_hcd);
 }
 

@@ -65,7 +65,7 @@ static u32 extral_iic_pa_en;
 static ssize_t select_mode_show(struct kobject *kobj,
 				struct kobj_attribute *attr, char *buff)
 {
-	return sprintf(buff, "%d\n", select_mode);
+	return sprintf(buff, "%d\n", READ_ONCE(select_mode));
 }
 
 static ssize_t select_mode_store(struct kobject *kobj,
@@ -79,10 +79,15 @@ static ssize_t select_mode_store(struct kobject *kobj,
 	ret = kstrtoul(buff, 10, &level);
 	if (ret) {
 		pr_err("%s kstrtoul failed!(%d)\n", __func__, ret);
-		return len;
+		return ret;
 	}
-	select_mode = level;
-	pr_info("speaker ext pa select_mode = %d\n", select_mode);
+	if (level > GENERAL_SPK_MODE) {
+		pr_err("%s invalid select_mode %lu (max %d)\n",
+		       __func__, level, GENERAL_SPK_MODE);
+		return -EINVAL;
+	}
+	WRITE_ONCE(select_mode, (int)level);
+	pr_info("speaker ext pa select_mode = %d\n", (int)level);
 
 	return len;
 }
@@ -120,6 +125,11 @@ static void hook_gpio_pulse_control(unsigned int gpio, unsigned int mode)
 	spinlock_t *lock = &hook_spk_priv.lock;
 	unsigned long flags;
 
+	if (!mode) {
+		gpio_direction_output(gpio, !EN_LEVEL);
+		return;
+	}
+
 	/*
 	 * Stock X6525 5.4 FourSemi FS1512N 1-wire protocol
 	 * (disassembled from stock snd-soc-sprd-card.ko hook_gpio_pulse_control_FS1512N):
@@ -152,7 +162,7 @@ static void hook_gpio_pulse_control(unsigned int gpio, unsigned int mode)
 
 static int hook_general_spk(int id, int on)
 {
-	int gpio, mode;
+	int gpio, mode, sm;
 #if 0
 	sp_asoc_pr_info("%s enter\n", __func__);
 	if (extral_iic_pa_en == 1) {
@@ -187,7 +197,10 @@ static int hook_general_spk(int id, int on)
 		return -EINVAL;
 	}
 	mode = hook_spk_priv.priv_data[id];
-	if (mode > GENERAL_SPK_MODE)
+	sm = READ_ONCE(select_mode);
+	if (sm)
+		mode = sm;
+	if (mode <= 0 || mode > GENERAL_SPK_MODE)
 		mode = 0;
 	pr_info("%s id: %d, gpio: %d, mode: %d, on: %d\n",
 		 __func__, id, gpio, mode, on);
@@ -201,10 +214,9 @@ static int hook_general_spk(int id, int on)
 	}
 
 	/* On */
-	if (select_mode) {
-		mode = select_mode;
+	if (sm) {
 		pr_info("%s mode: %d, select_mode: %d\n",
-			__func__, mode, select_mode);
+			__func__, mode, sm);
 	}
 	hook_gpio_pulse_control(gpio, mode);
 
