@@ -23,7 +23,6 @@
 #include <linux/gpio.h>
 #include <linux/platform_device.h>
 #include <linux/vmalloc.h>
-#include <linux/module.h>
 #include <linux/init.h>
 #include <linux/slab.h>
 #include <linux/i2c.h>
@@ -153,6 +152,7 @@ static int sprd_flash_ic_init(void *drvd)
 	if (!drv_data)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	gpio_id = drv_data->gpio_tab[0];
 	if (gpio_is_valid(gpio_id)) {
 		pr_info("flash ic init gpio id %d\n", gpio_id);
@@ -163,12 +163,21 @@ static int sprd_flash_ic_init(void *drvd)
 	msleep(2);
 	if (drv_data->i2c_info) {
 		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x01, 0xb0);
+		if (ret) {
+			pr_err("flash ic init reg 0x01 failed: %d\n", ret);
+			goto exit;
+		}
 		ret = flash_ic_driver_reg_write(drv_data->i2c_info, 0x08, 0x1f);
+		if (ret) {
+			pr_err("flash ic init reg 0x08 failed: %d\n", ret);
+			goto exit;
+		}
 		pr_info("flash ic init ret %d %d\n", ret, __LINE__);
 	}
 exit:
-	pr_info("flash ic init exit\n");
-	return 0;
+	mutex_unlock(&drv_data->i2c_lock);
+	pr_info("flash ic init exit ret %d\n", ret);
+	return ret;
 }
 #if 0
 static int sprd_flash_ic_deinit(void *drvd)
@@ -199,6 +208,8 @@ static int sprd_flash_ic_open_torch(void *drvd, uint8_t idx)
 
 	if (!drv_data)
 		return -EFAULT;
+
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, idx:%d\n", drv_data->torch_led_index, idx);
 	idx = drv_data->torch_led_index;
 	if (drv_data->i2c_info) {
@@ -208,16 +219,7 @@ static int sprd_flash_ic_open_torch(void *drvd, uint8_t idx)
 					0x01, 0xb0 | (idx & 0x3));
 	}
 
-	if (SPRD_FLASH_LED0 & idx) {
-		gpio_id = drv_data->gpio_tab[1];
-		if (gpio_is_valid(gpio_id)) {
-			ret = gpio_direction_output(gpio_id, SPRD_FLASH_ON);
-			if (ret)
-				goto exit;
-		}
-	}
-
-	if (SPRD_FLASH_LED1 & idx) {
+	if ((SPRD_FLASH_LED0 | SPRD_FLASH_LED1) & idx) {
 		gpio_id = drv_data->gpio_tab[1];
 		if (gpio_is_valid(gpio_id)) {
 			ret = gpio_direction_output(gpio_id, SPRD_FLASH_ON);
@@ -227,7 +229,8 @@ static int sprd_flash_ic_open_torch(void *drvd, uint8_t idx)
 	}
 
 exit:
-	return 0;
+	mutex_unlock(&drv_data->i2c_lock);
+	return ret;
 }
 
 static int sprd_flash_ic_close_torch(void *drvd, uint8_t idx)
@@ -238,19 +241,11 @@ static int sprd_flash_ic_close_torch(void *drvd, uint8_t idx)
 
 	if (!drv_data)
 		return -EFAULT;
+
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, idx:%d\n", drv_data->torch_led_index, idx);
 	idx = drv_data->torch_led_index;
-	if (SPRD_FLASH_LED0 & idx) {
-		gpio_id = drv_data->gpio_tab[1];
-		if (gpio_is_valid(gpio_id)) {
-			ret = gpio_direction_output(gpio_id, SPRD_FLASH_OFF);
-			if (ret)
-				goto exit;
-		}
-	}
-
-
-	if (SPRD_FLASH_LED1 & idx) {
+	if ((SPRD_FLASH_LED0 | SPRD_FLASH_LED1) & idx) {
 		gpio_id = drv_data->gpio_tab[1];
 		if (gpio_is_valid(gpio_id)) {
 			ret = gpio_direction_output(gpio_id, SPRD_FLASH_OFF);
@@ -260,7 +255,8 @@ static int sprd_flash_ic_close_torch(void *drvd, uint8_t idx)
 	}
 
 exit:
-	return 0;
+	mutex_unlock(&drv_data->i2c_lock);
+	return ret;
 }
 
 static int sprd_flash_ic_open_preflash(void *drvd, uint8_t idx)
@@ -272,7 +268,8 @@ static int sprd_flash_ic_open_preflash(void *drvd, uint8_t idx)
 
 	if (!drv_data)
 		return -EFAULT;
-	
+
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, idx:%d\n", drv_data->torch_led_index, idx);
 
 	if (drv_data->i2c_info) {
@@ -281,16 +278,7 @@ static int sprd_flash_ic_open_preflash(void *drvd, uint8_t idx)
 		flash_ic_driver_reg_write(drv_data->i2c_info,
 					0x01, 0xb0 | (idx & 0x3));
 	}
-	if (SPRD_FLASH_LED0 & idx) {
-		gpio_id = drv_data->gpio_tab[1];
-		if (gpio_is_valid(gpio_id)) {
-			ret = gpio_direction_output(gpio_id, SPRD_FLASH_ON);
-			if (ret)
-				goto exit;
-		}
-	}
-
-	if (SPRD_FLASH_LED1 & idx) {
+	if ((SPRD_FLASH_LED0 | SPRD_FLASH_LED1) & idx) {
 		gpio_id = drv_data->gpio_tab[1];
 		if (gpio_is_valid(gpio_id)) {
 			ret = gpio_direction_output(gpio_id, SPRD_FLASH_ON);
@@ -300,7 +288,8 @@ static int sprd_flash_ic_open_preflash(void *drvd, uint8_t idx)
 	}
 
 exit:
-	return 0;
+	mutex_unlock(&drv_data->i2c_lock);
+	return ret;
 }
 
 static int sprd_flash_ic_close_preflash(void *drvd, uint8_t idx)
@@ -312,18 +301,9 @@ static int sprd_flash_ic_close_preflash(void *drvd, uint8_t idx)
 	if (!drv_data)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, idx:%d\n", drv_data->torch_led_index, idx);
-	if (SPRD_FLASH_LED0 & idx) {
-		gpio_id = drv_data->gpio_tab[1];
-		if (gpio_is_valid(gpio_id)) {
-			ret = gpio_direction_output(gpio_id, SPRD_FLASH_OFF);
-			if (ret)
-				goto exit;
-		}
-	}
-
-
-	if (SPRD_FLASH_LED1 & idx) {
+	if ((SPRD_FLASH_LED0 | SPRD_FLASH_LED1) & idx) {
 		gpio_id = drv_data->gpio_tab[1];
 		if (gpio_is_valid(gpio_id)) {
 			ret = gpio_direction_output(gpio_id, SPRD_FLASH_OFF);
@@ -333,7 +313,8 @@ static int sprd_flash_ic_close_preflash(void *drvd, uint8_t idx)
 	}
 
 exit:
-	return 0;
+	mutex_unlock(&drv_data->i2c_lock);
+	return ret;
 }
 
 static int sprd_flash_ic_open_highlight(void *drvd, uint8_t idx)
@@ -346,26 +327,16 @@ static int sprd_flash_ic_open_highlight(void *drvd, uint8_t idx)
 	if (!drv_data)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, idx:%d\n", drv_data->torch_led_index, idx);
 	if (drv_data->i2c_info) {
 		flash_ic_driver_reg_read(drv_data->i2c_info, 0x0a, &data);
 		flash_ic_driver_reg_read(drv_data->i2c_info, 0x0b, &data);
 		flash_ic_driver_reg_write(drv_data->i2c_info,
 					0x01, 0xb0 | (idx & 0x03));
-
 	}
 
-	if (SPRD_FLASH_LED0 & idx) {
-		gpio_id = drv_data->gpio_tab[2];
-		if (gpio_is_valid(gpio_id)) {
-			ret = gpio_direction_output(gpio_id, SPRD_FLASH_ON);
-			if (ret)
-				goto exit;
-		}
-	}
-
-
-	if (SPRD_FLASH_LED1 & idx) {
+	if ((SPRD_FLASH_LED0 | SPRD_FLASH_LED1) & idx) {
 		gpio_id = drv_data->gpio_tab[2];
 		if (gpio_is_valid(gpio_id)) {
 			ret = gpio_direction_output(gpio_id, SPRD_FLASH_ON);
@@ -375,6 +346,7 @@ static int sprd_flash_ic_open_highlight(void *drvd, uint8_t idx)
 	}
 
 exit:
+	mutex_unlock(&drv_data->i2c_lock);
 	return ret;
 }
 
@@ -387,17 +359,9 @@ static int sprd_flash_ic_close_highlight(void *drvd, uint8_t idx)
 	if (!drv_data)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, idx:%d\n", drv_data->torch_led_index, idx);
-	if (SPRD_FLASH_LED0 & idx) {
-		gpio_id = drv_data->gpio_tab[2];
-		if (gpio_is_valid(gpio_id)) {
-			ret = gpio_direction_output(gpio_id, SPRD_FLASH_OFF);
-			if (ret)
-				goto exit;
-		}
-	}
-
-	if (SPRD_FLASH_LED1 & idx) {
+	if ((SPRD_FLASH_LED0 | SPRD_FLASH_LED1) & idx) {
 		gpio_id = drv_data->gpio_tab[2];
 		if (gpio_is_valid(gpio_id)) {
 			ret = gpio_direction_output(gpio_id, SPRD_FLASH_OFF);
@@ -407,6 +371,7 @@ static int sprd_flash_ic_close_highlight(void *drvd, uint8_t idx)
 	}
 
 exit:
+	mutex_unlock(&drv_data->i2c_lock);
 	return ret;
 }
 
@@ -414,21 +379,22 @@ static int sprd_flash_ic_cfg_value_torch(void *drvd, uint8_t idx,
 					  struct sprd_flash_element *element)
 {
 	struct flash_driver_data *drv_data = (struct flash_driver_data *)drvd;
+	u8 cur;
 
-	if (!drv_data)
+	if (!drv_data || !element)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("torch_led_index:%d, element->index %d, idx:%d\n", drv_data->torch_led_index, element->index, idx);
 	idx = drv_data->torch_led_index;
+	cur = (u8)min_t(unsigned int, (unsigned int)element->index * 4U, 0x7fU);
 	if (drv_data->i2c_info) {
 		if (SPRD_FLASH_LED0 & idx)
-			flash_ic_driver_reg_write(drv_data->i2c_info,
-					0x05, 0x7f & element->index*4);
-		if (SPRD_FLASH_LED1 & idx) {
-			flash_ic_driver_reg_write(drv_data->i2c_info,
-					0x06, element->index*4);
-		}
+			flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, cur);
+		if (SPRD_FLASH_LED1 & idx)
+			flash_ic_driver_reg_write(drv_data->i2c_info, 0x06, cur);
 	}
+	mutex_unlock(&drv_data->i2c_lock);
 
 	return 0;
 }
@@ -437,20 +403,21 @@ static int sprd_flash_ic_cfg_value_preflash(void *drvd, uint8_t idx,
 					  struct sprd_flash_element *element)
 {
 	struct flash_driver_data *drv_data = (struct flash_driver_data *)drvd;
+	u8 cur;
 
-	if (!drv_data)
+	if (!drv_data || !element)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("element->index %d, idx:%d\n", element->index, idx);
+	cur = (u8)min_t(unsigned int, (unsigned int)element->index * 4U, 0x7fU);
 	if (drv_data->i2c_info) {
 		if (SPRD_FLASH_LED0 & idx)
-			flash_ic_driver_reg_write(drv_data->i2c_info,
-					0x05, 0x7f & element->index*4);
-		if (SPRD_FLASH_LED1 & idx) {
-			flash_ic_driver_reg_write(drv_data->i2c_info,
-					0x06, element->index*4);
-		}
+			flash_ic_driver_reg_write(drv_data->i2c_info, 0x05, cur);
+		if (SPRD_FLASH_LED1 & idx)
+			flash_ic_driver_reg_write(drv_data->i2c_info, 0x06, cur);
 	}
+	mutex_unlock(&drv_data->i2c_lock);
 
 	return 0;
 }
@@ -459,31 +426,32 @@ static int sprd_flash_ic_cfg_value_highlight(void *drvd, uint8_t idx,
 					   struct sprd_flash_element *element)
 {
 	struct flash_driver_data *drv_data = (struct flash_driver_data *)drvd;
+	u8 cur;
 
-	if (!drv_data)
+	if (!drv_data || !element)
 		return -EFAULT;
 
+	mutex_lock(&drv_data->i2c_lock);
 	pr_info("element->index %d, idx:%d\n", element->index, idx);
+	cur = (u8)min_t(unsigned int, (unsigned int)element->index * 4U, 0x7fU);
 	if (drv_data->i2c_info) {
 		if (SPRD_FLASH_LED0 & idx)
-			flash_ic_driver_reg_write(drv_data->i2c_info,
-					0x03, 0x7f & element->index*4);
-		if (SPRD_FLASH_LED1 & idx) {
-			flash_ic_driver_reg_write(drv_data->i2c_info,
-					0x04, element->index*4);
-		}
+			flash_ic_driver_reg_write(drv_data->i2c_info, 0x03, cur);
+		if (SPRD_FLASH_LED1 & idx)
+			flash_ic_driver_reg_write(drv_data->i2c_info, 0x04, cur);
 	}
+	mutex_unlock(&drv_data->i2c_lock);
 
 	return 0;
 }
 
-struct sprd_flash_capacity sprd_flash_ic_get_flash_info(void *drvd, uint8_t idx,
+static struct sprd_flash_capacity sprd_flash_ic_get_flash_info(void *drvd, uint8_t idx,
 					   struct sprd_flash_capacity *element)
 {
-
-	element = &flash_ic_info;
-	pr_info("sprd_flash_ic_get_flash_info flash_ic_name %s %s\n", element->flash_ic_name,flash_ic_info.flash_ic_name);
-
+	if (element)
+		*element = flash_ic_info;
+	pr_info("sprd_flash_ic_get_flash_info flash_ic_name %s\n",
+		flash_ic_info.flash_ic_name ? flash_ic_info.flash_ic_name : "(null)");
 
 	return flash_ic_info;
 }
@@ -492,6 +460,7 @@ static const struct of_device_id sprd_flash_ic_of_match_table[] = {
 	{.compatible = "sprd,flash-ocp8137"},
 	{/* MUST end with empty struct */},
 };
+MODULE_DEVICE_TABLE(of, sprd_flash_ic_of_match_table);
 
 static const struct i2c_device_id sprd_flash_ic_ids[] = {
 	{}
@@ -510,8 +479,7 @@ static const struct sprd_flash_driver_ops flash_ic_ops = {
  
 };
 
-static int sprd_flash_ic_driver_probe(struct i2c_client *client,
-				const struct i2c_device_id *id)
+static int sprd_flash_ic_driver_probe(struct i2c_client *client)
 {
 	int ret = 0;
 	struct device *dev = &client->dev;
@@ -533,7 +501,7 @@ static int sprd_flash_ic_driver_probe(struct i2c_client *client,
 	pdata = devm_kzalloc(dev, sizeof(*pdata), GFP_KERNEL);
 	if (!pdata)
 		return -ENOMEM;
-	client->dev.platform_data = (void *)pdata;
+	i2c_set_clientdata(client, pdata);
 	pdata->i2c_info = client;
 
 	flash_ic_info.flash_ic_name = "ocp8137";
@@ -549,6 +517,8 @@ static int sprd_flash_ic_driver_probe(struct i2c_client *client,
 
 	ret = of_property_read_u32(dev->of_node,
 				   "sprd,highlight", &highlight);
+	if (ret)
+		pr_info("highlight no cfg\n");
 
 	ret = of_property_read_u32(dev->of_node,
 			"sprd,torch-level", &pdata->flash_cfg.torch_level);
@@ -579,13 +549,21 @@ static int sprd_flash_ic_driver_probe(struct i2c_client *client,
 
 	for (j = 0; j < FLASH_IC_GPIO_MAX; j++) {
 		gpio[j] = of_get_named_gpio(dev->of_node,
-					       flash_ic_gpio_names[j], 0);
+					    flash_ic_gpio_names[j], 0);
+		if (gpio[j] == -EPROBE_DEFER) {
+			ret = -EPROBE_DEFER;
+			goto exit;
+		}
 		if (gpio_is_valid(gpio[j])) {
-			ret = devm_gpio_request(dev,
-						gpio[j],
-						flash_ic_gpio_names[j]);
-			if (ret)
-				pr_info("flash gpio err\n");
+			ret = devm_gpio_request_one(dev,
+						    gpio[j],
+						    GPIOF_OUT_INIT_LOW,
+						    flash_ic_gpio_names[j]);
+			if (ret) {
+				pr_err("flash gpio %s (%d) request failed: %d\n",
+				       flash_ic_gpio_names[j], gpio[j], ret);
+				goto exit;
+			}
 		}
 	}
 
@@ -594,25 +572,36 @@ static int sprd_flash_ic_driver_probe(struct i2c_client *client,
 	pr_info("flash_ic_info %s %s\n", flash_ic_info.flash_ic_name, pdata->flash_ic_info->flash_ic_name);
 
 	ret = sprd_flash_ic_init(pdata);
+	if (ret) {
+		pr_err("flash ic init failed: %d\n", ret);
+		if (gpio_is_valid(pdata->gpio_tab[0]))
+			gpio_direction_output(pdata->gpio_tab[0], SPRD_FLASH_OFF);
+		goto exit;
+	}
 
 	ret = sprd_flash_register(&flash_ic_ops, pdata, SPRD_FLASH_REAR);
-
-exit:
-	return ret;
-
-}
-static int sprd_flash_ic_driver_remove(struct i2c_client *client)
-{
-	struct flash_driver_data *pdata = NULL;
-
-	pdata = (struct flash_driver_data *)client->dev.platform_data;
-	if (pdata)
-		devm_kfree(&client->dev, pdata);
-
-	pdata = NULL;
-	client->dev.platform_data = NULL;
+	if (ret) {
+		if (gpio_is_valid(pdata->gpio_tab[0]))
+			gpio_direction_output(pdata->gpio_tab[0], SPRD_FLASH_OFF);
+		goto exit;
+	}
 
 	return 0;
+
+exit:
+	i2c_set_clientdata(client, NULL);
+	return ret;
+}
+
+static void sprd_flash_ic_driver_remove(struct i2c_client *client)
+{
+	struct flash_driver_data *pdata = i2c_get_clientdata(client);
+
+	sprd_flash_register(NULL, NULL, SPRD_FLASH_REAR);
+	if (pdata && gpio_is_valid(pdata->gpio_tab[0]))
+		gpio_direction_output(pdata->gpio_tab[0], SPRD_FLASH_OFF);
+
+	i2c_set_clientdata(client, NULL);
 }
 
 static struct i2c_driver sprd_flash_ic_driver = {

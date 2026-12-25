@@ -349,8 +349,10 @@ static int sprd_panel_prepare(struct drm_panel *p)
 		}
 
 		ret = regulator_enable(panel->supply);
-		if (ret < 0)
-			DRM_ERROR("enable lcd regulator failed\n");
+		if (ret < 0) {
+			DRM_ERROR("enable lcd regulator failed: %d\n", ret);
+			return ret;
+		}
 
 		if (panel->info.avdd_gpio) {
 			gpiod_direction_output(panel->info.avdd_gpio, 1);
@@ -382,11 +384,12 @@ static int sprd_panel_prepare(struct drm_panel *p)
 		}
 	} else {
 		ret = regulator_enable(panel->supply);
-		if (ret < 0)
-			DRM_ERROR("enable lcd regulator failed\n");
+		if (ret < 0) {
+			DRM_ERROR("enable lcd regulator failed: %d\n", ret);
+			return ret;
+		}
 
-		if(panel->info.ft8057_sequence_enable)
-		{
+		if (panel->info.ft8057_sequence_enable && panel->info.reset_gpio) {
 			gpiod_direction_output(panel->info.reset_gpio, 0);
 			mdelay(5);
 		}

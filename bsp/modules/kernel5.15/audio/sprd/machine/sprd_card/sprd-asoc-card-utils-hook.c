@@ -130,8 +130,18 @@ static void hook_gpio_pulse_control(unsigned int gpio, unsigned int mode)
 		return;
 	}
 
+	if (mode == 1) {
+		/*
+		 * Single clean rising edge for generic 1-wire/enable-pin PAs
+		 * (e.g. FreeYond M5A DT sprd,spk-ext-pa-info = <0 0 1 0>).
+		 */
+		gpio_direction_output(gpio, EN_LEVEL);
+		udelay(300);
+		return;
+	}
+
 	/*
-	 * Stock X6525 5.4 FourSemi FS1512N 1-wire protocol
+	 * Stock X6525 5.4 FourSemi FS1512N 1-wire protocol (mode >= 2, e.g. DT mode == 13)
 	 * (disassembled from stock snd-soc-sprd-card.ko hook_gpio_pulse_control_FS1512N):
 	 *   1. Shutdown reset: LOW >= 5000 us
 	 *   2. FS1512N wake-up pulse: HIGH 300 us, LOW 10 us
